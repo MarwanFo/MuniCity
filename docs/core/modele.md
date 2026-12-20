@@ -33,6 +33,26 @@ Chaque entité possède une clé primaire UUID `id` sauf indication contraire. L
 | rendez_vous | citoyen_id, creneau_id, attente_id? unique, statut, reserve_le, confirme_le?, version |
 | attente | citoyen_id, creneau_id, inscrit_le, statut, propose_le?, expire_le?, version |
 
+### Réservation au guichet (A04, F-06)
+
+La [migration V2](../../src/main/resources/db/migration/V2__reservation_guichet.sql) ajoute le minimum nécessaire à la réservation. Un créneau appartient à une annexe. Un rendez-vous lie le citoyen au créneau et porte un numéro de place. Le foyer, le catalogue des services et les offres de la liste d’attente restent à intégrer.
+
+[`ReservationService.reserver(citoyenId, creneauId)`](../../src/main/java/ma/municity/service/ReservationService.java) s’exécute dans une transaction JTA `REQUIRED`. Le service verrouille le citoyen puis le créneau avec `PESSIMISTIC_WRITE`. Après l’attente, il vérifie que le créneau n’a pas commencé et relit les places réservées ou confirmées. Il attribue le premier numéro libre et renvoie l’UUID du rendez-vous.
+
+Pour un créneau de deux places, si la première est annulée et la seconde confirmée, la réservation suivante reprend le numéro 1. La ligne annulée reste dans l’historique. Deux index uniques partiels interdisent la double attribution d’un numéro et la double réservation d’un citoyen sur le même créneau. La clé étrangère sur `(creneau_id, capacite_creneau)` garantit que la borne du numéro de place correspond à la capacité réelle.
+
+Si deux citoyens demandent la dernière place, le second attend la fin de la première transaction. Après validation, il reçoit `CRENEAU_COMPLET`. Après rollback, il peut réserver. Un doublon du même citoyen produit `DEJA_RESERVE`. L’interface A05 traduira ces deux conflits en HTTP 409 avec le message de `ReservationRefusee`.
+
+Pour reproduire RM-07, démarrer Docker et lancer la commande suivante avec Java 21 depuis la racine du dépôt.
+
+```powershell
+mvn "-Dit.test=RM07Test" verify
+```
+
+[`RM07Test`](../../src/test/java/ma/municity/service/RM07Test.java) charge un [jeu fictif](../../src/test/resources/fixtures/R__guichet.sql) dans PostgreSQL 16 via Testcontainers. Il utilise deux transactions Hibernate indépendantes, vérifie que les deux attendent le verrou, puis compare l’unique ligne validée avec le résultat du gagnant. Les données de test sont absentes du WAR. Le rapport se trouve dans `target/failsafe-reports/ma.municity.service.RM07Test.txt`.
+
+### Règles du modèle cible
+
 **RM-01.** À H−48, libérer chaque réservation encore non confirmée. Sous verrou du créneau, proposer la place à la première inscription compatible de l’annexe, triée par `inscrit_le, id`. L’offre réserve une place pendant 12 h au maximum, sans dépasser le début du créneau. À confirmation, convertir l’offre en rendez-vous confirmé dans la même transaction. À expiration, passer au suivant. Une offre reste distincte d’une réservation non confirmée pour éviter que le contrôle H−48 la libère immédiatement.
 
 **RM-06 et RM-07.** Verrouiller le citoyen puis le créneau avant de recompter les réservations actives et les offres en cours. Réserver seulement si une place reste disponible. Un index unique partiel sur le couple citoyen/créneau interdit deux réservations actives du même citoyen. Un conflit renvoie 409. Limites par citoyen : deux rendez-vous à venir et cinq demandes en cours. Au quatrième rendez-vous manqué en six mois, suspendre la réservation en ligne pendant trois mois. Conserver les absences pour calculer cette fenêtre.
@@ -113,4 +133,4 @@ classDiagram
 | payment-service et registre SOAP | Le cœur fournit le montant dû du dossier. Le service de paiement vérifie la situation du foyer via SOAP et détient exonérations, paiements et quittances. |
 | notification-service | Consomme les [rendez-vous](../contracts/appointments.md) et [décisions](../contracts/decisions.md), conserve les événements traités et l’historique lu/non lu. |
 
-Aucune clé étrangère entre bases. Pour l’historique citoyen, agréger les DTO autorisés par API. Les exemples utilisent des identifiants fictifs. Les prochains lots A03 et A04 traduiront le modèle en configuration JPA puis en premières entités de réservation.
+Aucune clé étrangère entre bases. Pour l’historique citoyen, agréger les DTO autorisés par API. Les exemples utilisent des identifiants fictifs.
