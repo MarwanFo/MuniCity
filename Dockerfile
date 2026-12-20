@@ -4,7 +4,7 @@ COPY pom.xml .
 COPY src/main src/main
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
 
-FROM quay.io/wildfly/wildfly:38.0.1.Final-jdk21 AS server
+FROM quay.io/wildfly/wildfly-ee-10:41.0.1.Final-1-jdk21@sha256:9cc1975b46a6cfc60febab85f5ef64fbb3e783368947c701d773fd447e7c2134 AS server
 WORKDIR /opt/jboss
 COPY --from=build /build/target/postgresql.jar target/postgresql.jar
 COPY src/main/wildfly/configure.cli .

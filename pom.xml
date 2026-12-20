@@ -67,7 +67,7 @@
             <version>2.0.5</version>
             <scope>test</scope>
         </dependency>
-        <!-- Même fournisseur JPA que WildFly 38. Le serveur fournit sa propre copie. -->
+        <!-- Hibernate pour les tests. WildFly EE 10 fournit sa propre copie. -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
