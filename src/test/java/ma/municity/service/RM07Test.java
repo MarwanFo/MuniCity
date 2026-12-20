@@ -16,6 +16,8 @@ import org.junit.jupiter.api.TestInstance;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.sql.SQLException;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -68,6 +70,39 @@ class RM07Test {
     @BeforeEach
     void viderReservations() throws SQLException {
         executer("DELETE FROM rendez_vous");
+    }
+
+    @Test
+    void disponibilitesEtConfirmationRespectentLeCitoyenConnecte() throws SQLException {
+        UUID reservation = reserver(AMAL, DEUX_PLACES);
+        sessions.inTransaction(em -> {
+            var service = new ReservationService();
+            service.em = em;
+            assertEquals(AMAL, service.citoyenId("test-a"));
+            assertNull(service.citoyenId("inconnu"));
+            assertEquals(DEUX_PLACES, service.creneauReserve(reservation, AMAL));
+            assertNull(service.creneauReserve(reservation, BILAL));
+            var liste = service.creneauxAVenir(AMAL);
+            assertEquals(2, liste.size());
+            assertEquals(UNE_PLACE, liste.getFirst().id());
+            assertEquals("Annexe test", liste.getFirst().getAnnexe());
+            assertEquals("Meknès", liste.getFirst().getVille());
+            assertEquals(LocalTime.of(9, 0), liste.getFirst().debut().atOffset(ZoneOffset.UTC).toLocalTime());
+            assertEquals(LocalTime.of(11, 0), liste.getLast().debut().atOffset(ZoneOffset.UTC).toLocalTime());
+            assertFalse(liste.getFirst().getJour().isBlank());
+            assertEquals(1, liste.getFirst().getRestantes());
+            assertEquals(1, liste.getLast().getRestantes());
+            assertTrue(liste.getLast().isReserve());
+            assertFalse(service.creneauxAVenir(null).getLast().isReserve());
+            assertFalse(service.creneauxAVenir(BILAL).getLast().isReserve());
+        });
+        executer("UPDATE rendez_vous SET statut = 'ANNULE'");
+        sessions.inTransaction(em -> {
+            var service = new ReservationService();
+            service.em = em;
+            assertNull(service.creneauReserve(reservation, AMAL));
+            assertEquals(2, service.creneauxAVenir(AMAL).getLast().getRestantes());
+        });
     }
 
     @Test
