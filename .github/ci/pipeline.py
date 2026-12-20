@@ -91,12 +91,13 @@ def dependencies(apps):
     cache = Path.home() / ".cache/municity/owasp"
     failed = []
     for name, folder in apps.items():
-        args = [MAVEN, "-B", "-ntp", OWASP, "-Dformat=HTML,JSON", "-DfailOnError=true",
+        args = [MAVEN, "-B", "-ntp", OWASP, "-Dformats=HTML,JSON", "-DfailOnError=true",
                 "-DfailBuildOnCVSS=9", f"-DdataDirectory={cache}"]
         if os.getenv("NVD_API_KEY"):
             args.append("-DnvdApiKeyEnvironmentVariable=NVD_API_KEY")
         result = subprocess.run(args, cwd=folder)
-        if result.returncode or not (folder / "target/dependency-check-report.json").is_file():
+        reports = [folder / f"target/dependency-check-report.{ext}" for ext in ("html", "json")]
+        if result.returncode or not all(report.is_file() for report in reports):
             failed.append(name)
     if failed:
         sys.exit(f"Échec OWASP Dependency-Check : {', '.join(failed)}")

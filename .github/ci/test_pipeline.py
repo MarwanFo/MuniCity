@@ -85,10 +85,29 @@ class PipelineTest(unittest.TestCase):
         pipeline.check_integration(folder)
 
     @patch("pipeline.subprocess.run")
+    def test_dependency_reports_require_both_formats(self, run):
+        run.return_value = subprocess.CompletedProcess([], 0)
+        folder = Path("target")
+        folder.mkdir()
+        html = folder / "dependency-check-report.html"
+        json = folder / "dependency-check-report.json"
+        html.write_text("<html/>")
+        json.write_text("{}")
+        pipeline.dependencies(pipeline.modules())
+        self.assertIn("-Dformats=HTML,JSON", run.call_args.args[0])
+        for report in (html, json):
+            with self.subTest(missing=report.name):
+                report.unlink()
+                with self.assertRaises(SystemExit):
+                    pipeline.dependencies(pipeline.modules())
+                report.touch()
+
+    @patch("pipeline.subprocess.run")
     def test_dependency_failure_is_blocking(self, run):
         report = Path("target/dependency-check-report.json")
         report.parent.mkdir()
         report.write_text("{}")
+        report.with_suffix(".html").write_text("<html/>")
         run.return_value = subprocess.CompletedProcess([], 1)
         with self.assertRaises(SystemExit):
             pipeline.dependencies(pipeline.modules())
