@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-10-08T10:20:00+01:00",
+  "status": 401,
+  "error": "UNAUTHORIZED",
+  "message": "Authentification requise ou jeton invalide.",
+  "correlationId": "demo-401",
+  "path": "/api/v1/taxpayers/cit-42/eligibility"
+}
+

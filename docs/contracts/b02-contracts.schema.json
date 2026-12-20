@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MuniCity — Contrats B02 (Identité, Éligibilité, Paiements, Erreurs)",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "CITOYEN",
+        "AGENT_GUICHET",
+        "INSTRUCTEUR",
+        "RESPONSABLE_SERVICE",
+        "REGISSEUR",
+        "TECHNICIEN_VOIRIE",
+        "ADMIN"
+      ]
+    },
+    "identityClaims": {
+      "type": "object",
+      "required": ["sub", "aud", "citizenId", "email", "email_verified", "realm_access", "exp"],
+      "additionalProperties": false,
+      "properties": {
+        "sub": { "type": "string", "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$" },
+        "aud": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["municity-core", "municity-api"] }
+        },
+        "citizenId": { "$ref": "#/$defs/id" },
+        "email": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+$" },
+        "email_verified": { "type": "boolean" },
+        "realm_access": {
+          "type": "object",
+          "required": ["roles"],
+          "additionalProperties": false,
+          "properties": {
+            "roles": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/role" }
+            }
+          }
+        },
+        "exp": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "eligibilityResponse": {
+      "type": "object",
+      "required": ["citizenId", "eligible", "reason", "checkedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "citizenId": { "$ref": "#/$defs/id" },
+        "eligible": { "type": "boolean" },
+        "reason": { "type": "string", "enum": ["CLEAR", "UNPAID_TAX_NOTICE", "UNKNOWN_TAXPAYER"] },
+        "checkedAt": { "$ref": "#/$defs/instant" }
+      },
+      "if": {
+        "properties": { "eligible": { "const": true } }
+      },
+      "then": {
+        "properties": { "reason": { "const": "CLEAR" } }
+      },
+      "else": {
+        "properties": { "reason": { "enum": ["UNPAID_TAX_NOTICE", "UNKNOWN_TAXPAYER"] } }
+      }
+    },
+    "paymentRequest": {
+      "type": "object",
+      "required": ["referenceId", "citizenId", "method", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "referenceId": { "$ref": "#/$defs/id" },
+        "citizenId": { "$ref": "#/$defs/id" },
+        "method": { "type": "string", "enum": ["CASH", "CARD_SIMULATED", "MOBILE_SIMULATED"] },
+        "currency": { "const": "MAD" }
+      }
+    },
+    "paymentResponse": {
+      "type": "object",
+      "required": ["paymentId", "referenceId", "citizenId", "amount", "currency", "method", "status", "receiptNumber", "paidAt"],
+      "additionalProperties": false,
+      "properties": {
+        "paymentId": { "$ref": "#/$defs/id" },
+        "referenceId": { "$ref": "#/$defs/id" },
+        "citizenId": { "$ref": "#/$defs/id" },
+        "amount": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "const": "MAD" },
+        "method": { "type": "string", "enum": ["CASH", "CARD_SIMULATED", "MOBILE_SIMULATED"] },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "EN_ATTENTE_REGISTRE_NATIONAL", "PAID", "FAILED", "REFUNDED"]
+        },
+        "receiptNumber": { "type": ["string", "null"] },
+        "paidAt": {
+          "oneOf": [
+            { "$ref": "#/$defs/instant" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "if": {
+        "properties": { "status": { "const": "PAID" } }
+      },
+      "then": {
+        "properties": {
+          "receiptNumber": { "$ref": "#/$defs/id" },
+          "paidAt": { "$ref": "#/$defs/instant" }
+        }
+      },
+      "else": {
+        "properties": {
+          "receiptNumber": { "type": "null" },
+          "paidAt": { "type": "null" }
+        }
+      }
+    },
+    "apiError": {
+      "type": "object",
+      "required": ["timestamp", "status", "error", "message", "correlationId", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "timestamp": { "$ref": "#/$defs/instant" },
+        "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+        "error": { "$ref": "#/$defs/id" },
+        "message": { "$ref": "#/$defs/id" },
+        "correlationId": { "$ref": "#/$defs/id" },
+        "path": { "$ref": "#/$defs/id" }
+      }
+    }
+  }
+}

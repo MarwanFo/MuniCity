@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-10-08T11:01:00+01:00",
+  "status": 409,
+  "error": "IDEMPOTENCY_CONFLICT",
+  "message": "La clé d'idempotence a déjà été utilisée pour une autre opération.",
+  "correlationId": "demo-409",
+  "path": "/api/v1/payments"
+}
+

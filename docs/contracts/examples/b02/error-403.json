@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-10-08T10:21:00+01:00",
+  "status": 403,
+  "error": "FORBIDDEN",
+  "message": "Droits insuffisants pour accéder à cette ressource.",
+  "correlationId": "demo-403",
+  "path": "/api/v1/taxpayers/cit-99/eligibility"
+}
+
