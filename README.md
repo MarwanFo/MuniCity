@@ -2,13 +2,13 @@
 
 MuniCity est un projet d’administration municipale en ligne réalisé en binôme dans le cadre du module de programmation distribuée J2EE / Jakarta EE. Le parcours prévu permet à un citoyen de prendre rendez-vous, de déposer un dossier, de régler les frais et de récupérer un document vérifiable par QR code.
 
-**État actuel** — Le dépôt contient le cœur Jakarta EE 10 et sa page d’accueil JSP. Cette première version se lance sur WildFly sans base de données ni compte utilisateur. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
+**État actuel** — Le cœur Jakarta EE 10 déploie une page JSP sur WildFly, initialise sa base PostgreSQL 16 avec Flyway et vérifie sa disponibilité via JPA et MicroProfile Health. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
 
 ## Lancer le cœur en local
 
-Prérequis sous Windows : Git, un JDK 21 référencé par `JAVA_HOME`, Maven 3.9+ et WildFly 31+ extrait sur le poste. Les commandes ci-dessous utilisent PowerShell.
+Les exemples utilisent PowerShell et Docker Desktop en mode conteneurs Linux. Le lancement avec Docker nécessite uniquement Git et Docker. Pour compiler sur le poste, installer également un JDK 21 référencé par `JAVA_HOME` et Maven 3.9+.
 
-### 1. Récupérer le projet et construire le WAR
+### 1. Récupérer le projet
 
 Pour un premier lancement, cloner la branche d’intégration.
 
@@ -17,32 +17,87 @@ git clone --branch develop https://github.com/MarwanFo/MuniCity.git
 Set-Location MuniCity
 ```
 
-Depuis le dossier contenant [pom.xml](pom.xml), vérifier que Maven indique Java 21 puis lancer la construction.
+Exécuter les commandes suivantes depuis le dossier contenant [pom.xml](pom.xml).
+
+### 2. Démarrer le cœur et sa base de développement
+
+Pour un premier essai isolé, construire l’image, créer un réseau et démarrer PostgreSQL. Le mot de passe aléatoire reste dans la session et la configuration des conteneurs locaux. Le port de la base est publié uniquement sur la boucle locale pour permettre aussi le lancement depuis un IDE.
+
+```powershell
+docker build -t municity-core:local .
+docker network create municity-local
+$env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString('N')
+docker run -d --name municity-db --network municity-local -p 127.0.0.1:5432:5432 -e POSTGRES_USER=municity -e POSTGRES_PASSWORD postgres:16-alpine
+docker exec municity-db pg_isready -h 127.0.0.1 -U municity
+```
+
+Attendre `accepting connections` en répétant la dernière commande. Dans le même terminal, lancer le cœur.
+
+```powershell
+$env:MUNICITY_DB_URL = 'jdbc:postgresql://municity-db:5432/municity'
+$env:MUNICITY_DB_USER = 'municity'
+$env:MUNICITY_DB_PASSWORD = $env:POSTGRES_PASSWORD
+docker run -d --name municity-core --network municity-local -p 127.0.0.1:8080:8080 -e MUNICITY_DB_URL -e MUNICITY_DB_USER -e MUNICITY_DB_PASSWORD municity-core:local
+docker inspect --format '{{.State.Health.Status}}' municity-core
+```
+
+Quand le statut passe de `starting` à `healthy`, ouvrir [MuniCity](http://localhost:8080/municity/). La page affiche **Bienvenue sur MuniCity**. Pour diagnostiquer un échec, consulter `docker logs municity-core`.
+
+Pour suspendre cet environnement, exécuter `docker stop municity-core municity-db`. Pour le reprendre, lancer `docker start municity-db`, attendre que PostgreSQL soit prêt, puis lancer `docker start municity-core`. Les commandes de création sont réservées au premier lancement.
+
+### 3. Vérifier le projet avec Maven
+
+Docker doit être démarré pour le test d’intégration. Testcontainers crée sa propre base éphémère.
 
 ```powershell
 mvn -v
 mvn clean verify
 ```
 
-Le résultat attendu est `BUILD SUCCESS` avec le fichier `target\municity.war`. À ce stade, Maven affiche `No tests to run`. La vérification de la page se fait après le déploiement.
+Vérifier que Maven utilise Java 21. La commande `verify` exécute les tests JUnit 5 et Mockito, applique deux fois les migrations sur PostgreSQL et vérifie la conservation des données. JaCoCo impose au moins 60 % de couverture des lignes. Consulter `target/site/jacoco/index.html`. Pour les seuls tests unitaires, utiliser `mvn test`.
 
-### 2. Déployer sur WildFly
+### Alternative pour Eclipse ou IntelliJ : déployer le WAR sur WildFly
 
-Adapter la première ligne au dossier qui contient les répertoires `bin` et `standalone`. Si WildFly tourne déjà, exécuter uniquement les deux premières lignes.
+Utiliser une distribution WildFly dédiée (testée avec 42.0.1.Final sous Windows). Garder PostgreSQL actif et libérer le port 8080 avec `docker stop municity-core` si nécessaire. Après `mvn clean verify`, serveur arrêté, préparer le profil une seule fois depuis la racine du projet.
 
 ```powershell
 $wildFly = 'C:\dev\wildfly'
-Copy-Item .\target\municity.war "$wildFly\standalone\deployments\"
-& "$wildFly\bin\standalone.bat"
+$config = "$wildFly\standalone\configuration"
+Copy-Item "$config\standalone.xml" "$config\standalone-municity.xml"
+& "$wildFly\bin\jboss-cli.bat" --file=src/main/wildfly/configure.cli
 ```
 
-Attendre que WildFly confirme le déploiement de `municity.war`, puis ouvrir [http://localhost:8080/municity/](http://localhost:8080/municity/). La page doit afficher **Bienvenue sur MuniCity**. Pour vérifier la réponse dans un deuxième terminal, lancer la commande suivante.
+Configurer les trois variables dans le processus qui lance WildFly. Pour la base créée en étape 2, utiliser le même terminal PowerShell.
 
 ```powershell
-curl.exe -fsS -w "HTTP %{http_code}" http://localhost:8080/municity/
+$env:MUNICITY_DB_URL = 'jdbc:postgresql://127.0.0.1:5432/municity'
+$env:MUNICITY_DB_USER = 'municity'
+$env:MUNICITY_DB_PASSWORD = $env:POSTGRES_PASSWORD
+Copy-Item .\target\municity.war "$wildFly\standalone\deployments\"
+& "$wildFly\bin\standalone.bat" -c standalone-municity.xml
 ```
 
-Le résultat attendu est le HTML de la page suivi de `HTTP 200`. Pour arrêter le serveur lancé depuis PowerShell, utiliser `Ctrl+C` dans le premier terminal.
+Dans un IDE, sélectionner le même profil `standalone-municity.xml` et déployer `target/municity.war` une seule fois. Pour un lancement depuis PowerShell, vérifier le déploiement dans un deuxième terminal, puis utiliser `Ctrl+C` dans le premier pour arrêter le serveur.
+
+```powershell
+curl.exe -fsS http://127.0.0.1:9990/health/ready
+curl.exe -fsS http://localhost:8080/municity/
+```
+
+## Intégration du cœur dans Compose (B03 et B06)
+
+| Paramètre | Valeur attendue |
+| --- | --- |
+| Construction | Contexte à la racine, fichier `Dockerfile`. WildFly 38.0.1.Final et JRE 21, utilisateur `1000:1000`. |
+| Base dédiée | PostgreSQL 16 prêt avant le démarrage du cœur. L’utilisateur doit pouvoir créer les tables dans le schéma `public`. |
+| `MUNICITY_DB_URL` | URL JDBC, par exemple `jdbc:postgresql://municity-db:5432/municity`. Adapter le nom DNS au service PostgreSQL du réseau Compose. |
+| `MUNICITY_DB_USER`, `MUNICITY_DB_PASSWORD` | Identifiants de la base du cœur fournis à l’exécution. |
+| HTTP | Port interne `8080`, contexte `/municity/`. |
+| Santé | Réutiliser le `HEALTHCHECK` de l’image et la condition `service_healthy`. Le port de gestion 9990 reste interne. |
+
+La sonde `municity-db` vérifie l’accès à la table `annexe` via l’unité JPA `municity` et la datasource JTA `java:jboss/datasources/MuniCityDS`. La route `/health/ready` répond 200 si le déploiement et la base sont prêts, 503 en cas de perte de la base. Depuis Docker, consulter la réponse avec `docker exec municity-core curl -sS http://127.0.0.1:9990/health/ready`.
+
+Flyway applique les [migrations SQL](src/main/resources/db/migration) au démarrage. Pour faire évoluer le schéma, ajouter un fichier versionné suivant le modèle `V2__description.sql`. Garder les scripts déjà appliqués intacts. La [CI](.github/workflows/ci.yml) vérifie le module et le démarrage de l’image sur chaque PR et chaque push vers `develop`.
 
 ## Répartition du travail
 
