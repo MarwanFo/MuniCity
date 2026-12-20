@@ -18,14 +18,40 @@
         <flyway.version>11.20.3</flyway.version>
         <postgresql.version>42.7.15</postgresql.version>
         <surefire.version>3.5.4</surefire.version>
+        <artemis.version>2.42.0</artemis.version>
     </properties>
 
     <dependencies>
+        <!-- Client fourni par le module Artemis de WildFly 38. -->
+        <dependency>
+            <groupId>org.apache.activemq</groupId>
+            <artifactId>artemis-jakarta-client</artifactId>
+            <version>${artemis.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.activemq</groupId>
+            <artifactId>artemis-jakarta-server</artifactId>
+            <version>${artemis.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.parsson</groupId>
+            <artifactId>parsson</artifactId>
+            <version>1.1.7</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>jakarta.platform</groupId>
             <artifactId>jakarta.jakartaee-api</artifactId>
             <version>10.0.0</version>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>8.0.3.Final</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.eclipse.microprofile.health</groupId>
@@ -119,6 +145,7 @@
                 <configuration>
                     <excludes>
                         <exclude>**/RM07Test.java</exclude>
+                        <exclude>**/RM02Test.java</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -139,6 +166,7 @@
                                 <include>**/*IT.java</include>
                                 <include>**/*ITCase.java</include>
                                 <include>**/RM07Test.java</include>
+                                <include>**/RM02Test.java</include>
                             </includes>
                         </configuration>
                     </execution>
