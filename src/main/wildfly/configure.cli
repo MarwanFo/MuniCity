@@ -1,0 +1,30 @@
+embed-server --server-config=standalone-municity.xml --std-out=echo
+
+if (outcome != success) of /extension=org.wildfly.extension.microprofile.health-smallrye:read-resource
+    /extension=org.wildfly.extension.microprofile.health-smallrye:add
+end-if
+if (outcome != success) of /subsystem=microprofile-health-smallrye:read-resource
+    /subsystem=microprofile-health-smallrye:add(security-enabled=false)
+end-if
+
+if (outcome != success) of /core-service=module-loading:module-info(name=ma.municity.postgresql)
+    module add --name=ma.municity.postgresql --resources=target/postgresql.jar --dependencies=java.sql,java.naming,java.management,java.security.jgss,java.transaction.xa
+end-if
+if (outcome != success) of /subsystem=datasources/jdbc-driver=municity-postgresql:read-resource
+    /subsystem=datasources/jdbc-driver=municity-postgresql:add(driver-module-name=ma.municity.postgresql,driver-class-name=org.postgresql.Driver)
+end-if
+
+if (outcome != success) of /subsystem=datasources/data-source=MuniCityDS:read-resource
+    /subsystem=datasources/data-source=MuniCityDS:add(\
+        jndi-name="java:jboss/datasources/MuniCityDS",\
+        driver-name=municity-postgresql,\
+        jta=true,\
+        connection-url="${env.MUNICITY_DB_URL}",\
+        user-name="${env.MUNICITY_DB_USER}",\
+        password="${env.MUNICITY_DB_PASSWORD}",\
+        validate-on-match=true,\
+        check-valid-connection-sql="SELECT 1",\
+        blocking-timeout-wait-millis=3000)
+end-if
+
+stop-embedded-server
