@@ -180,6 +180,18 @@ class RM07Test {
         }
     }
 
+    @Test
+    void annexeArchiveeConserveLesRendezVousMaisRefuseLesNouveaux() throws SQLException {
+        UUID ancien = reserver(AMAL, DEUX_PLACES);
+        executer("UPDATE annexe SET active=false WHERE code='TEST'");
+        try {
+            refuser(BILAL, DEUX_PLACES, Motif.CRENEAU_INCONNU);
+            sessions.inTransaction(em -> assertNotNull(em.find(RendezVous.class, ancien)));
+        } finally {
+            executer("UPDATE annexe SET active=true WHERE code='TEST'");
+        }
+    }
+
     private UUID reserver(UUID citoyen, UUID creneau) {
         // Une session et une transaction indépendantes par appel, comme deux clients du service.
         return sessions.fromTransaction(em -> {
