@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import ma.municity.dto.PlaceOccupee;
+import ma.municity.model.Annexe;
 import ma.municity.model.Citoyen;
 import ma.municity.model.Creneau;
 import ma.municity.model.RendezVous;
@@ -33,6 +34,11 @@ public class ReservationService {
         Creneau creneau = em.find(Creneau.class, creneauId, LockModeType.PESSIMISTIC_WRITE);
         if (creneau == null) {
             throw new ReservationRefusee(Motif.CRENEAU_INCONNU, "Créneau introuvable.");
+        }
+
+        Annexe annexe = em.find(Annexe.class, creneau.getAnnexe().getId(), LockModeType.PESSIMISTIC_READ);
+        if (!annexe.isActive()) {
+            throw new ReservationRefusee(Motif.CRENEAU_INCONNU, "Cette annexe est archivée.");
         }
 
         // Après l'attente du verrou, relire l'heure et les places réellement occupées.
