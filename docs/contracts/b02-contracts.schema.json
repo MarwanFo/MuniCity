@@ -114,6 +114,12 @@
           "receiptNumber": { "$ref": "#/$defs/id" },
           "paidAt": { "$ref": "#/$defs/instant" }
         }
+      },
+      "else": {
+        "properties": {
+          "receiptNumber": { "type": "null" },
+          "paidAt": { "type": "null" }
+        }
       }
     },
     "apiError": {
