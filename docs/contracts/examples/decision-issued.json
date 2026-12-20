@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "DecisionIssued",
+  "eventId": "00000000-0000-4000-8000-000000000003",
+  "occurredAt": "2026-10-09T09:30:00Z",
+  "correlationId": "demo-003",
+  "citizenId": "cit-42",
+  "recipientEmail": "citoyen@example.test",
+  "applicationId": "dem-54",
+  "decisionId": "dec-8",
+  "outcome": "APPROVED"
+}
