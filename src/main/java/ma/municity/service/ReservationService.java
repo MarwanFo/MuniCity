@@ -1,5 +1,8 @@
 package ma.municity.service;
 
+import jakarta.annotation.security.DeclareRoles;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.interceptor.Interceptors;
 import jakarta.ejb.Stateless;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
@@ -18,6 +21,9 @@ import java.util.List;
 import java.util.UUID;
 
 @Stateless
+@DeclareRoles("CITOYEN")
+@RolesAllowed("CITOYEN")
+@Interceptors(ProprieteReservation.class)
 @TransactionAttribute(TransactionAttributeType.REQUIRED)
 public class ReservationService {
 
