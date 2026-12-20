@@ -27,7 +27,7 @@ public class ReservationService {
     public UUID reserver(UUID citoyenId, UUID creneauId) {
         // Garder le même ordre de verrouillage pour toutes les réservations.
         Citoyen citoyen = em.find(Citoyen.class, citoyenId, LockModeType.PESSIMISTIC_WRITE);
-        if (citoyen == null) {
+        if (citoyen == null || citoyen.estArchive()) {
             throw new ReservationRefusee(Motif.CITOYEN_INCONNU, "Citoyen introuvable.");
         }
         Creneau creneau = em.find(Creneau.class, creneauId, LockModeType.PESSIMISTIC_WRITE);

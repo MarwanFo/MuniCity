@@ -10,4 +10,8 @@
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
 
+    <security-role>
+        <role-name>CITOYEN</role-name>
+    </security-role>
+
 </web-app>
