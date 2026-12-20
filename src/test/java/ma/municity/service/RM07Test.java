@@ -1,0 +1,235 @@
+package ma.municity.service;
+
+import ma.municity.model.Annexe;
+import ma.municity.model.Citoyen;
+import ma.municity.model.Creneau;
+import ma.municity.model.RendezVous;
+import ma.municity.service.ReservationRefusee.Motif;
+import org.flywaydb.core.Flyway;
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import java.sql.SQLException;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class RM07Test {
+
+    private static final UUID AMAL = UUID.fromString("20000000-0000-0000-0000-000000000001");
+    private static final UUID BILAL = UUID.fromString("20000000-0000-0000-0000-000000000002");
+    private static final UUID CHAIMA = UUID.fromString("20000000-0000-0000-0000-000000000003");
+    private static final UUID UNE_PLACE = UUID.fromString("30000000-0000-0000-0000-000000000001");
+    private static final UUID DEUX_PLACES = UUID.fromString("30000000-0000-0000-0000-000000000002");
+    private static final UUID PASSE = UUID.fromString("30000000-0000-0000-0000-000000000003");
+
+    private final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
+    private SessionFactory sessions;
+
+    @BeforeAll
+    void demarrer() {
+        postgres.start();
+        Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration", "classpath:fixtures")
+                .load().migrate();
+
+        sessions = new Configuration()
+                .addAnnotatedClass(Annexe.class)
+                .addAnnotatedClass(Citoyen.class)
+                .addAnnotatedClass(Creneau.class)
+                .addAnnotatedClass(RendezVous.class)
+                .setProperty("hibernate.connection.url", postgres.getJdbcUrl())
+                .setProperty("hibernate.connection.username", postgres.getUsername())
+                .setProperty("hibernate.connection.password", postgres.getPassword())
+                .setProperty("hibernate.hbm2ddl.auto", "validate")
+                .buildSessionFactory();
+    }
+
+    @AfterAll
+    void arreter() {
+        if (sessions != null) {
+            sessions.close();
+        }
+        postgres.stop();
+    }
+
+    @BeforeEach
+    void viderReservations() throws SQLException {
+        executer("DELETE FROM rendez_vous");
+    }
+
+    @Test
+    void deuxCitoyensSurLaDernierePlaceUnSeulSucces() throws Exception {
+        UUID gagnant;
+        UUID reservation;
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Future<Optional<UUID>> premier;
+            Future<Optional<UUID>> second;
+            // Les deux transactions doivent attendre la même ligne avant de les libérer.
+            try (var verrou = postgres.createConnection("");
+                 var requete = verrou.prepareStatement("SELECT id FROM creneau WHERE id = ? FOR UPDATE")) {
+                verrou.setAutoCommit(false);
+                requete.setObject(1, UNE_PLACE);
+                try (var ligne = requete.executeQuery()) {
+                    assertTrue(ligne.next());
+                }
+                premier = pool.submit(() -> tenter(AMAL));
+                second = pool.submit(() -> tenter(BILAL));
+                attendreDeuxTransactionsBloquees();
+                verrou.commit();
+            }
+
+            var amal = premier.get(10, TimeUnit.SECONDS);
+            var bilal = second.get(10, TimeUnit.SECONDS);
+            assertNotEquals(amal.isPresent(), bilal.isPresent(), "Il faut exactement un succès.");
+            gagnant = amal.isPresent() ? AMAL : BILAL;
+            reservation = amal.or(() -> bilal).orElseThrow();
+        }
+
+        try (var connexion = postgres.createConnection("");
+             var requete = connexion.createStatement();
+             var lignes = requete.executeQuery("SELECT id, citoyen_id, numero_place, statut FROM rendez_vous")) {
+            assertTrue(lignes.next());
+            assertEquals(gagnant, lignes.getObject("citoyen_id", UUID.class));
+            assertEquals(reservation, lignes.getObject("id", UUID.class));
+            assertEquals(1, lignes.getInt("numero_place"));
+            assertEquals("RESERVE", lignes.getString("statut"));
+            assertFalse(lignes.next());
+        }
+    }
+
+    @Test
+    void unRollbackLibereLaPlaceDansLaBonneAnnexe() {
+        try (var em = sessions.openSession()) {
+            var transaction = em.beginTransaction();
+            var annexe = em.find(Creneau.class, UNE_PLACE).getAnnexe();
+            assertEquals("Annexe test", annexe.getNom());
+            assertEquals(UUID.fromString("10000000-0000-0000-0000-000000000001"), annexe.getId());
+            var service = new ReservationService();
+            service.em = em;
+            service.reserver(AMAL, UNE_PLACE);
+            em.flush();
+            transaction.rollback();
+        }
+        assertNotNull(reserver(BILAL, UNE_PLACE));
+    }
+
+    @Test
+    void deuxPlacesDistinctesEtReutilisationApresAnnulation() throws SQLException {
+        UUID premiere = reserver(AMAL, DEUX_PLACES);
+        refuser(AMAL, DEUX_PLACES, Motif.DEJA_RESERVE);
+        UUID seconde = reserver(BILAL, DEUX_PLACES);
+        assertNotEquals(premiere, seconde);
+        executer("UPDATE rendez_vous SET statut = 'CONFIRME' WHERE numero_place = 2");
+        refuser(CHAIMA, DEUX_PLACES, Motif.CRENEAU_COMPLET);
+
+        executer("UPDATE rendez_vous SET statut = 'ANNULE' WHERE numero_place = 1");
+        UUID nouvelle = reserver(AMAL, DEUX_PLACES);
+        assertNotEquals(premiere, nouvelle);
+        sessions.inTransaction(em -> {
+            RendezVous rdv = em.find(RendezVous.class, nouvelle);
+            assertEquals(1, rdv.getNumeroPlace());
+            assertEquals(AMAL, rdv.getCitoyenId());
+            assertEquals(2, em.find(RendezVous.class, seconde).getNumeroPlace());
+            assertNotNull(em.find(RendezVous.class, premiere));
+        });
+    }
+
+    @Test
+    void aucunRendezVousSurUnCreneauPasseOuInconnu() {
+        refuser(AMAL, PASSE, Motif.CRENEAU_COMMENCE);
+        refuser(AMAL, UUID.randomUUID(), Motif.CRENEAU_INCONNU);
+        refuser(UUID.randomUUID(), UNE_PLACE, Motif.CITOYEN_INCONNU);
+        sessions.inTransaction(em -> assertEquals(0L,
+                em.createQuery("select count(r) from RendezVous r", Long.class).getSingleResult()));
+    }
+
+    @Test
+    void postgresProtegeLaCapaciteMemeHorsDuService() throws SQLException {
+        reserver(AMAL, DEUX_PLACES);
+        verifierContrainte(BILAL, 1, 2, "uq_place_active");
+        verifierContrainte(AMAL, 2, 2, "uq_citoyen_actif");
+        verifierContrainte(BILAL, 3, 2, "place_dans_capacite");
+        verifierContrainte(BILAL, 3, 3, "fk_capacite_creneau");
+    }
+
+    private void verifierContrainte(UUID citoyen, int place, int capacite, String contrainte) throws SQLException {
+        try (var connexion = postgres.createConnection("");
+             var requete = connexion.prepareStatement("""
+                     INSERT INTO rendez_vous (id, citoyen_id, creneau_id, numero_place, capacite_creneau, statut, reserve_le)
+                     VALUES (gen_random_uuid(), ?, ?, ?, ?, 'RESERVE', now())
+                     """)) {
+            requete.setObject(1, citoyen);
+            requete.setObject(2, DEUX_PLACES);
+            requete.setInt(3, place);
+            requete.setInt(4, capacite);
+            var echec = assertThrows(org.postgresql.util.PSQLException.class, requete::executeUpdate);
+            assertEquals(contrainte, echec.getServerErrorMessage().getConstraint());
+        }
+    }
+
+    private UUID reserver(UUID citoyen, UUID creneau) {
+        // Une session et une transaction indépendantes par appel, comme deux clients du service.
+        return sessions.fromTransaction(em -> {
+            var service = new ReservationService();
+            service.em = em;
+            return service.reserver(citoyen, creneau);
+        });
+    }
+
+    private void refuser(UUID citoyen, UUID creneau, Motif motif) {
+        var refus = assertThrows(ReservationRefusee.class, () -> reserver(citoyen, creneau));
+        assertEquals(motif, refus.getMotif());
+        assertFalse(refus.getMessage().isBlank());
+    }
+
+    private Optional<UUID> tenter(UUID citoyen) {
+        try {
+            return Optional.of(reserver(citoyen, UNE_PLACE));
+        } catch (ReservationRefusee refus) {
+            assertEquals(Motif.CRENEAU_COMPLET, refus.getMotif());
+            assertTrue(refus.getMessage().contains("complet"));
+            return Optional.empty();
+        }
+    }
+
+    private void attendreDeuxTransactionsBloquees() throws Exception {
+        try (var observateur = postgres.createConnection("");
+             var requete = observateur.createStatement()) {
+            long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (System.nanoTime() < limite) {
+                try (var lignes = requete.executeQuery("""
+                        SELECT count(*) FROM pg_stat_activity
+                        WHERE datname = current_database() AND wait_event_type = 'Lock'
+                        AND query ILIKE '%creneau%'
+                        """)) {
+                    lignes.next();
+                    if (lignes.getInt(1) == 2) {
+                        return;
+                    }
+                }
+                Thread.sleep(20);
+            }
+            fail("Les deux transactions n'ont pas attendu le verrou du créneau.");
+        }
+    }
+
+    private void executer(String sql) throws SQLException {
+        try (var connexion = postgres.createConnection("");
+             var requete = connexion.createStatement()) {
+            requete.executeUpdate(sql);
+        }
+    }
+}
