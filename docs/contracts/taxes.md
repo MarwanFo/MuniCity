@@ -19,7 +19,7 @@ X-Correlation-ID: demo-001
 ### Droits d’accès
 
 - `CITOYEN` : uniquement pour son propre `citizenId` (sinon `403`).
-- `INSTRUCTEUR`, `RESPONSABLE_SERVICE`, `ADMIN_FISCAL`, ou client technique autorisé (`core-service-client`) : autorisé pour l’instruction d’un dossier.
+- `INSTRUCTEUR`, `RESPONSABLE_SERVICE`, `ADMIN`, ou client technique autorisé (`core-service-client`) : autorisé pour l’instruction d’un dossier.
 - Tout autre rôle ou jeton invalide : `403` / `401`.
 
 ### Réponse valide (`200 OK`)
@@ -41,6 +41,12 @@ Voir [eligibility-eligible.json](examples/b02/eligibility-eligible.json) et [eli
 | `eligible` | `boolean` | `true` si aucune dette fiscale bloquante, `false` sinon. |
 | `reason` | `string` | `CLEAR` (à jour), `UNPAID_TAX_NOTICE` (avis impayé échu), `UNKNOWN_TAXPAYER` (contribuable inconnu). |
 | `checkedAt` | `string` (date-time) | Instant du contrôle au format ISO 8601 avec décalage. |
+
+### Règle métier RM-04 · Seuil exact des 12 mois
+
+- **Impayé ≤ 12 mois** (y compris **exactement 12 mois** après la date d’échéance) : `eligible: true`, `reason: "CLEAR"`. Des majorations de retard peuvent s’appliquer sur l’avis, mais l’autorisation commerciale n’est pas bloquée.
+- **Impayé > 12 mois** (strictement supérieur à 12 mois après la date d’échéance) : `eligible: false`, `reason: "UNPAID_TAX_NOTICE"`. Le cœur doit bloquer la délivrance de l’autorisation commerciale.
+- **Cohérence du DTO** : `eligible: true` impose `reason: "CLEAR"` ; `eligible: false` impose `reason` dans `{"UNPAID_TAX_NOTICE", "UNKNOWN_TAXPAYER"}`.
 
 ## 3. Répétition et indisponibilité
 

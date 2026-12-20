@@ -7,192 +7,306 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const contractsDir = path.resolve(__dirname, '..');
 
-const UUID_RE = /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
-const INSTANT_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/;
-const EMAIL_RE = /^[^@\s]+@[^@\s]+$/;
-const NON_BLANK_RE = /\S/;
-
-const ROLES = new Set([
-  'CITOYEN',
-  'AGENT_GUICHET',
-  'INSTRUCTEUR',
-  'RESPONSABLE_SERVICE',
-  'REGISSEUR',
-  'ADMIN_FISCAL',
-  'ADMIN_TECHNIQUE',
-]);
-
 function readJson(relativePath) {
-  const fullPath = path.join(contractsDir, relativePath);
-  return JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+  return JSON.parse(fs.readFileSync(path.join(contractsDir, relativePath), 'utf8'));
 }
 
-function hasExactKeys(obj, expectedKeys) {
-  const actual = Object.keys(obj).sort();
-  const expected = [...expectedKeys].sort();
-  return actual.length === expected.length && actual.every((k, i) => k === expected[i]);
-}
+const eventsSchema = readJson('events-v1.schema.json');
+const b02Schema = readJson('b02-contracts.schema.json');
 
-function validateEventV1(evt) {
-  assert.equal(evt.version, 1);
-  assert.match(evt.eventId, UUID_RE);
-  assert.match(evt.occurredAt, INSTANT_RE);
-  assert.match(evt.correlationId, NON_BLANK_RE);
-  assert.match(evt.citizenId, NON_BLANK_RE);
-  assert.match(evt.recipientEmail, EMAIL_RE);
-
-  if (evt.type === 'AppointmentBooked') {
-    assert.ok(hasExactKeys(evt, [
-      'version', 'type', 'eventId', 'occurredAt', 'correlationId',
-      'citizenId', 'recipientEmail', 'appointmentId', 'annexId', 'startsAt',
-    ]));
-    assert.match(evt.appointmentId, NON_BLANK_RE);
-    assert.match(evt.annexId, NON_BLANK_RE);
-    assert.match(evt.startsAt, INSTANT_RE);
-  } else if (evt.type === 'AppointmentCancelled') {
-    assert.ok(hasExactKeys(evt, [
-      'version', 'type', 'eventId', 'occurredAt', 'correlationId',
-      'citizenId', 'recipientEmail', 'appointmentId', 'annexId', 'startsAt', 'reasonCode',
-    ]));
-    assert.match(evt.appointmentId, NON_BLANK_RE);
-    assert.match(evt.annexId, NON_BLANK_RE);
-    assert.match(evt.startsAt, INSTANT_RE);
-    assert.ok(['UNCONFIRMED', 'CITIZEN_REQUEST', 'ANNEX_CLOSURE'].includes(evt.reasonCode));
-  } else if (evt.type === 'DecisionIssued') {
-    assert.ok(hasExactKeys(evt, [
-      'version', 'type', 'eventId', 'occurredAt', 'correlationId',
-      'citizenId', 'recipientEmail', 'applicationId', 'decisionId', 'outcome',
-    ]));
-    assert.match(evt.applicationId, NON_BLANK_RE);
-    assert.match(evt.decisionId, NON_BLANK_RE);
-    assert.ok(['APPROVED', 'REJECTED', 'MORE_INFORMATION_REQUIRED'].includes(evt.outcome));
-  } else {
-    assert.fail(`Unsupported event type: ${evt.type}`);
+/**
+ * Resolves a local JSON Pointer (#/$defs/...) within the root schema document.
+ */
+function resolveRef(rootSchema, ref) {
+  if (!ref.startsWith('#/')) {
+    throw new Error(`Unsupported $ref: ${ref}`);
   }
-}
-
-function validateIdentityClaims(claims) {
-  assert.ok(hasExactKeys(claims, [
-    'sub', 'aud', 'citizenId', 'email', 'email_verified', 'realm_access', 'exp',
-  ]));
-  assert.match(claims.sub, UUID_RE);
-  assert.ok(Array.isArray(claims.aud) && claims.aud.length >= 1);
-  assert.ok(claims.aud.every((a) => a === 'municity-core' || a === 'municity-api'));
-  assert.match(claims.citizenId, NON_BLANK_RE);
-  assert.match(claims.email, EMAIL_RE);
-  assert.equal(typeof claims.email_verified, 'boolean');
-  assert.ok(hasExactKeys(claims.realm_access, ['roles']));
-  assert.ok(Array.isArray(claims.realm_access.roles) && claims.realm_access.roles.length >= 1);
-  assert.ok(claims.realm_access.roles.every((r) => ROLES.has(r)));
-  assert.ok(Number.isInteger(claims.exp) && claims.exp > 0);
-}
-
-function validateEligibility(dto) {
-  assert.ok(hasExactKeys(dto, ['citizenId', 'eligible', 'reason', 'checkedAt']));
-  assert.match(dto.citizenId, NON_BLANK_RE);
-  assert.equal(typeof dto.eligible, 'boolean');
-  assert.ok(['CLEAR', 'UNPAID_TAX_NOTICE', 'UNKNOWN_TAXPAYER'].includes(dto.reason));
-  assert.match(dto.checkedAt, INSTANT_RE);
-}
-
-function validatePaymentRequest(req) {
-  assert.ok(hasExactKeys(req, ['referenceId', 'citizenId', 'method', 'currency']));
-  assert.match(req.referenceId, NON_BLANK_RE);
-  assert.match(req.citizenId, NON_BLANK_RE);
-  assert.ok(['CASH', 'CARD_SIMULATED', 'MOBILE_SIMULATED'].includes(req.method));
-  assert.equal(req.currency, 'MAD');
-}
-
-function validatePaymentResponse(res) {
-  assert.ok(hasExactKeys(res, [
-    'paymentId', 'referenceId', 'citizenId', 'amount', 'currency',
-    'method', 'status', 'receiptNumber', 'paidAt',
-  ]));
-  assert.match(res.paymentId, NON_BLANK_RE);
-  assert.match(res.referenceId, NON_BLANK_RE);
-  assert.match(res.citizenId, NON_BLANK_RE);
-  assert.ok(typeof res.amount === 'number' && res.amount > 0);
-  assert.equal(res.currency, 'MAD');
-  assert.ok(['CASH', 'CARD_SIMULATED', 'MOBILE_SIMULATED'].includes(res.method));
-  assert.ok(['PENDING', 'PAID', 'FAILED', 'REFUNDED'].includes(res.status));
-  if (res.status === 'PAID') {
-    assert.match(res.receiptNumber, NON_BLANK_RE);
-    assert.match(res.paidAt, INSTANT_RE);
+  const parts = ref.slice(2).split('/');
+  let current = rootSchema;
+  for (const part of parts) {
+    current = current?.[part];
   }
+  if (!current || typeof current !== 'object') {
+    throw new Error(`Unresolvable $ref: ${ref}`);
+  }
+  return current;
 }
 
-function validateApiError(err) {
-  assert.ok(hasExactKeys(err, ['timestamp', 'status', 'error', 'message', 'correlationId', 'path']));
-  assert.match(err.timestamp, INSTANT_RE);
-  assert.ok(Number.isInteger(err.status) && err.status >= 400 && err.status <= 599);
-  assert.match(err.error, NON_BLANK_RE);
-  assert.match(err.message, NON_BLANK_RE);
-  assert.match(err.correlationId, NON_BLANK_RE);
-  assert.match(err.path, NON_BLANK_RE);
+function matchesType(value, typeSpec) {
+  const types = Array.isArray(typeSpec) ? typeSpec : [typeSpec];
+  return types.some((t) => {
+    if (t === 'null') return value === null;
+    if (t === 'array') return Array.isArray(value);
+    if (t === 'object') return value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (t === 'integer') return typeof value === 'number' && Number.isInteger(value);
+    if (t === 'number') return typeof value === 'number' && Number.isFinite(value);
+    if (t === 'boolean') return typeof value === 'boolean';
+    if (t === 'string') return typeof value === 'string';
+    return false;
+  });
 }
 
-test('A02 valid event examples deserialize and satisfy schema v1', () => {
+function checkFormat(value, format) {
+  if (typeof value !== 'string') return true;
+  if (format === 'uuid') {
+    return /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/.test(value);
+  }
+  if (format === 'date-time') {
+    return /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/.test(value)
+      && !Number.isNaN(Date.parse(value));
+  }
+  if (format === 'email') {
+    return /^[^@\s]+@[^@\s]+$/.test(value);
+  }
+  return true;
+}
+
+/**
+ * Evaluates a value against a JSON Schema Draft 2020-12 node, returning
+ * { valid: boolean, errors: string[], evaluatedProps: Set<string> }.
+ * Tracks evaluated properties across $ref, properties, oneOf, allOf, and if/then/else
+ * so `unevaluatedProperties: false` is enforced accurately.
+ */
+function evaluateSchema(rootSchema, schemaNode, value, pointer = '$') {
+  const errors = [];
+  const evaluatedProps = new Set();
+
+  if (schemaNode.$ref) {
+    const target = resolveRef(rootSchema, schemaNode.$ref);
+    const res = evaluateSchema(rootSchema, target, value, pointer);
+    errors.push(...res.errors);
+    for (const p of res.evaluatedProps) evaluatedProps.add(p);
+  }
+
+  if (schemaNode.type !== undefined && !matchesType(value, schemaNode.type)) {
+    errors.push(`${pointer}: expected type ${JSON.stringify(schemaNode.type)}`);
+  }
+
+  if ('const' in schemaNode && value !== schemaNode.const) {
+    errors.push(`${pointer}: expected const ${JSON.stringify(schemaNode.const)}, got ${JSON.stringify(value)}`);
+  }
+
+  if (schemaNode.enum && !schemaNode.enum.includes(value)) {
+    errors.push(`${pointer}: expected one of ${JSON.stringify(schemaNode.enum)}, got ${JSON.stringify(value)}`);
+  }
+
+  if (typeof value === 'string') {
+    if (schemaNode.pattern && !new RegExp(schemaNode.pattern).test(value)) {
+      errors.push(`${pointer}: string ${JSON.stringify(value)} does not match ${schemaNode.pattern}`);
+    }
+    if (schemaNode.format && !checkFormat(value, schemaNode.format)) {
+      errors.push(`${pointer}: string ${JSON.stringify(value)} fails format ${schemaNode.format}`);
+    }
+  }
+
+  if (typeof value === 'number') {
+    if (schemaNode.minimum !== undefined && value < schemaNode.minimum) {
+      errors.push(`${pointer}: ${value} < minimum ${schemaNode.minimum}`);
+    }
+    if (schemaNode.exclusiveMinimum !== undefined && value <= schemaNode.exclusiveMinimum) {
+      errors.push(`${pointer}: ${value} <= exclusiveMinimum ${schemaNode.exclusiveMinimum}`);
+    }
+  }
+
+  if (Array.isArray(value)) {
+    if (schemaNode.minItems !== undefined && value.length < schemaNode.minItems) {
+      errors.push(`${pointer}: array length ${value.length} < minItems ${schemaNode.minItems}`);
+    }
+    if (schemaNode.items) {
+      value.forEach((item, idx) => {
+        const res = evaluateSchema(rootSchema, schemaNode.items, item, `${pointer}[${idx}]`);
+        errors.push(...res.errors);
+      });
+    }
+  }
+
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    if (schemaNode.required) {
+      for (const reqKey of schemaNode.required) {
+        if (!Object.prototype.hasOwnProperty.call(value, reqKey)) {
+          errors.push(`${pointer}: missing required property "${reqKey}"`);
+        }
+      }
+    }
+
+    if (schemaNode.properties) {
+      for (const [propName, propSchema] of Object.entries(schemaNode.properties)) {
+        if (Object.prototype.hasOwnProperty.call(value, propName)) {
+          evaluatedProps.add(propName);
+          const res = evaluateSchema(rootSchema, propSchema, value[propName], `${pointer}.${propName}`);
+          errors.push(...res.errors);
+        }
+      }
+    }
+
+    if (schemaNode.additionalProperties === false) {
+      const allowed = new Set(Object.keys(schemaNode.properties || {}));
+      for (const key of Object.keys(value)) {
+        if (!allowed.has(key)) {
+          errors.push(`${pointer}: additional property "${key}" is not allowed`);
+        }
+      }
+    }
+  }
+
+  if (schemaNode.allOf) {
+    for (const sub of schemaNode.allOf) {
+      const res = evaluateSchema(rootSchema, sub, value, pointer);
+      errors.push(...res.errors);
+      for (const p of res.evaluatedProps) evaluatedProps.add(p);
+    }
+  }
+
+  if (schemaNode.oneOf) {
+    const subResults = schemaNode.oneOf.map((sub) => evaluateSchema(rootSchema, sub, value, pointer));
+    const passing = subResults.filter((r) => r.valid);
+    if (passing.length !== 1) {
+      errors.push(`${pointer}: expected exactly 1 oneOf branch to match, matched ${passing.length}`);
+    } else {
+      for (const p of passing[0].evaluatedProps) evaluatedProps.add(p);
+    }
+  }
+
+  if (schemaNode.if) {
+    const cond = evaluateSchema(rootSchema, schemaNode.if, value, pointer);
+    for (const p of cond.evaluatedProps) evaluatedProps.add(p);
+    if (cond.valid && schemaNode.then) {
+      const thenRes = evaluateSchema(rootSchema, schemaNode.then, value, pointer);
+      errors.push(...thenRes.errors);
+      for (const p of thenRes.evaluatedProps) evaluatedProps.add(p);
+    } else if (!cond.valid && schemaNode.else) {
+      const elseRes = evaluateSchema(rootSchema, schemaNode.else, value, pointer);
+      errors.push(...elseRes.errors);
+      for (const p of elseRes.evaluatedProps) evaluatedProps.add(p);
+    }
+  }
+
+  if (schemaNode.unevaluatedProperties === false && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    for (const key of Object.keys(value)) {
+      if (!evaluatedProps.has(key)) {
+        errors.push(`${pointer}: unevaluated property "${key}" is not allowed`);
+      }
+    }
+  }
+
+  return { valid: errors.length === 0, errors, evaluatedProps };
+}
+
+function assertValid(rootSchema, schemaNode, value, label) {
+  const res = evaluateSchema(rootSchema, schemaNode, value);
+  assert.equal(res.valid, true, `${label} failed schema validation:\n${res.errors.join('\n')}`);
+}
+
+function assertInvalid(rootSchema, schemaNode, value, label) {
+  const res = evaluateSchema(rootSchema, schemaNode, value);
+  assert.equal(res.valid, false, `${label} was expected to fail schema validation, but passed`);
+}
+
+test('A02 valid event examples validate against events-v1.schema.json', () => {
   const booked = readJson('examples/appointment-booked.json');
-  validateEventV1(booked);
+  assertValid(eventsSchema, eventsSchema, booked, 'appointment-booked.json');
   assert.equal(booked.appointmentId, 'rdv-17');
 
   const cancelled = readJson('examples/appointment-cancelled.json');
-  validateEventV1(cancelled);
+  assertValid(eventsSchema, eventsSchema, cancelled, 'appointment-cancelled.json');
   assert.equal(cancelled.reasonCode, 'UNCONFIRMED');
 
   const decision = readJson('examples/decision-issued.json');
-  validateEventV1(decision);
+  assertValid(eventsSchema, eventsSchema, decision, 'decision-issued.json');
   assert.equal(decision.applicationId, 'dem-54');
   assert.equal(decision.outcome, 'APPROVED');
 });
 
-test('A02 invalid event payloads are rejected (DLQ cases)', () => {
+test('A02 invalid event payloads are rejected by events-v1.schema.json', () => {
   const cancelledMissingReason = readJson('examples/appointment-cancelled.json');
   delete cancelledMissingReason.reasonCode;
-  assert.throws(() => validateEventV1(cancelledMissingReason));
+  assertInvalid(eventsSchema, eventsSchema, cancelledMissingReason, 'cancelled without reasonCode');
 
   const decisionInvalidOutcome = readJson('examples/decision-issued.json');
   decisionInvalidOutcome.outcome = 'PENDING';
-  assert.throws(() => validateEventV1(decisionInvalidOutcome));
+  assertInvalid(eventsSchema, eventsSchema, decisionInvalidOutcome, 'decision with PENDING outcome');
 
   const decisionExtraField = readJson('examples/decision-issued.json');
   decisionExtraField.cin = 'AB123456';
-  assert.throws(() => validateEventV1(decisionExtraField));
+  assertInvalid(eventsSchema, eventsSchema, decisionExtraField, 'decision with extra cin field');
 });
 
-test('B02 valid contract examples deserialize and satisfy schema rules', () => {
-  validateIdentityClaims(readJson('examples/b02/identity-claims.json'));
-
-  const eligible = readJson('examples/b02/eligibility-eligible.json');
-  validateEligibility(eligible);
-  assert.equal(eligible.eligible, true);
-
-  const ineligible = readJson('examples/b02/eligibility-ineligible.json');
-  validateEligibility(ineligible);
-  assert.equal(ineligible.eligible, false);
-
-  validatePaymentRequest(readJson('examples/b02/payment-request.json'));
-
-  const paymentRes = readJson('examples/b02/payment-response.json');
-  validatePaymentResponse(paymentRes);
-  assert.equal(paymentRes.amount, 250);
+test('B02 valid contract examples validate against b02-contracts.schema.json', () => {
+  assertValid(b02Schema, b02Schema.$defs.identityClaims, readJson('examples/b02/identity-claims.json'), 'identity-claims.json');
+  assertValid(b02Schema, b02Schema.$defs.eligibilityResponse, readJson('examples/b02/eligibility-eligible.json'), 'eligibility-eligible.json');
+  assertValid(b02Schema, b02Schema.$defs.eligibilityResponse, readJson('examples/b02/eligibility-ineligible.json'), 'eligibility-ineligible.json');
+  assertValid(b02Schema, b02Schema.$defs.paymentRequest, readJson('examples/b02/payment-request.json'), 'payment-request.json');
+  assertValid(b02Schema, b02Schema.$defs.paymentResponse, readJson('examples/b02/payment-response.json'), 'payment-response.json');
+  assertValid(b02Schema, b02Schema.$defs.paymentResponse, readJson('examples/b02/payment-pending-registry.json'), 'payment-pending-registry.json');
 
   for (const errFile of ['error-401.json', 'error-403.json', 'error-409.json', 'error-503.json']) {
-    validateApiError(readJson(`examples/b02/${errFile}`));
+    assertValid(b02Schema, b02Schema.$defs.apiError, readJson(`examples/b02/${errFile}`), errFile);
   }
 });
 
-test('B02 invalid payloads are rejected', () => {
-  const badClaims = readJson('examples/b02/identity-claims.json');
-  badClaims.realm_access.roles = ['SUPERUSER'];
-  assert.throws(() => validateIdentityClaims(badClaims));
-
-  const badPayment = readJson('examples/b02/payment-response.json');
-  badPayment.amount = 0;
-  assert.throws(() => validatePaymentResponse(badPayment));
-
-  const badCurrency = readJson('examples/b02/payment-request.json');
-  badCurrency.currency = 'EUR';
-  assert.throws(() => validatePaymentRequest(badCurrency));
+test('B02 all 7 aligned Keycloak roles are accepted', () => {
+  const roles = [
+    'CITOYEN',
+    'AGENT_GUICHET',
+    'INSTRUCTEUR',
+    'RESPONSABLE_SERVICE',
+    'REGISSEUR',
+    'TECHNICIEN_VOIRIE',
+    'ADMIN',
+  ];
+  for (const role of roles) {
+    const claims = readJson('examples/b02/identity-claims.json');
+    claims.realm_access.roles = [role];
+    assertValid(b02Schema, b02Schema.$defs.identityClaims, claims, `role ${role}`);
+  }
 });
 
+test('B02 negative tests: invalid roles, inconsistent eligibility, and invalid PAID payments are rejected', () => {
+  // Invalid / legacy roles
+  for (const badRole of ['ADMIN_FISCAL', 'ADMIN_TECHNIQUE', 'SUPERUSER']) {
+    const badClaims = readJson('examples/b02/identity-claims.json');
+    badClaims.realm_access.roles = [badRole];
+    assertInvalid(b02Schema, b02Schema.$defs.identityClaims, badClaims, `invalid role ${badRole}`);
+  }
+
+  // Inconsistent eligibility responses
+  const eligibleWithUnpaid = {
+    citizenId: 'cit-42',
+    eligible: true,
+    reason: 'UNPAID_TAX_NOTICE',
+    checkedAt: '2026-10-08T10:15:00+01:00',
+  };
+  assertInvalid(b02Schema, b02Schema.$defs.eligibilityResponse, eligibleWithUnpaid, 'eligible=true with UNPAID_TAX_NOTICE');
+
+  const ineligibleWithClear = {
+    citizenId: 'cit-42',
+    eligible: false,
+    reason: 'CLEAR',
+    checkedAt: '2026-10-08T10:15:00+01:00',
+  };
+  assertInvalid(b02Schema, b02Schema.$defs.eligibilityResponse, ineligibleWithClear, 'eligible=false with CLEAR');
+
+  // PAID payment without receiptNumber
+  const paidWithoutReceipt = readJson('examples/b02/payment-response.json');
+  paidWithoutReceipt.receiptNumber = null;
+  assertInvalid(b02Schema, b02Schema.$defs.paymentResponse, paidWithoutReceipt, 'PAID without receiptNumber');
+
+  // PAID payment with blank receiptNumber
+  const paidBlankReceipt = readJson('examples/b02/payment-response.json');
+  paidBlankReceipt.receiptNumber = '   ';
+  assertInvalid(b02Schema, b02Schema.$defs.paymentResponse, paidBlankReceipt, 'PAID with blank receiptNumber');
+
+  // PAID payment without paidAt
+  const paidWithoutDate = readJson('examples/b02/payment-response.json');
+  paidWithoutDate.paidAt = null;
+  assertInvalid(b02Schema, b02Schema.$defs.paymentResponse, paidWithoutDate, 'PAID without paidAt');
+
+  // Invalid currency & amount
+  const badCurrency = readJson('examples/b02/payment-request.json');
+  badCurrency.currency = 'EUR';
+  assertInvalid(b02Schema, b02Schema.$defs.paymentRequest, badCurrency, 'non-MAD currency');
+
+  const zeroAmount = readJson('examples/b02/payment-response.json');
+  zeroAmount.amount = 0;
+  assertInvalid(b02Schema, b02Schema.$defs.paymentResponse, zeroAmount, 'zero payment amount');
+});

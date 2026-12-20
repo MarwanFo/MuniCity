@@ -59,9 +59,16 @@ Voir [payment-response.json](examples/b02/payment-response.json) :
 | `amount` | `number` | Montant en MAD calculé et vérifié côté serveur (`> 0`). |
 | `currency` | `string` | `MAD`. |
 | `method` | `string` | `CASH`, `CARD_SIMULATED`, `MOBILE_SIMULATED`. |
-| `status` | `string` | `PENDING`, `PAID`, `FAILED`, `REFUNDED`. |
-| `receiptNumber` | `string \| null` | Numéro unique de quittance lorsque `status = PAID`. |
-| `paidAt` | `string \| null` | Instant ISO 8601 avec décalage (`+01:00` ou `Z`). |
+| `status` | `string` | `PENDING`, `EN_ATTENTE_REGISTRE_NATIONAL`, `PAID`, `FAILED`, `REFUNDED`. |
+| `receiptNumber` | `string \| null` | Numéro unique de quittance ; obligatoire (non vide) lorsque `status = PAID`, `null` sinon. |
+| `paidAt` | `string \| null` | Instant ISO 8601 avec décalage (`+01:00` ou `Z`) ; obligatoire lorsque `status = PAID`, `null` sinon. |
+
+### Règle métier RM-03 · Statut `EN_ATTENTE_REGISTRE_NATIONAL`
+
+Lorsque le calcul d’exonération (F-23 / RM-03) nécessite la consultation SOAP du registre national et que celui-ci dépasse le délai (timeout) ou est indisponible (circuit breaker après reprises bornées) :
+
+- Le dossier/paiement passe au statut `EN_ATTENTE_REGISTRE_NATIONAL` (réponse `202 Accepted` à la création ou `200 OK` sur `GET /api/v1/payments/{id}`), avec `receiptNumber: null` et `paidAt: null` (voir [payment-pending-registry.json](examples/b02/payment-pending-registry.json)).
+- Un recalcul planifié interroge ultérieurement le registre et applique le plafond annuel par foyer de façon transactionnelle sans double exonération avant de finaliser le paiement.
 
 ## 2. Consultation d’un paiement
 

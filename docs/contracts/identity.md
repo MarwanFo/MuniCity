@@ -24,8 +24,8 @@ Ce contrat définit l’identité distribuée de **MuniCity** autour de Keycloak
 | `INSTRUCTEUR` | Instruction des dossiers | Consultation des dossiers assignés, proposition de décision, contrôle d’éligibilité fiscale. |
 | `RESPONSABLE_SERVICE` | Validation métier et délégations | Signature des décisions, gestion des délégations, clôture d’annexe. |
 | `REGISSEUR` | Encaissement et quittances | Consultation des avis à encaisser, création de paiements au guichet, édition de quittances, remboursements. |
-| `ADMIN_FISCAL` | Gestion fiscale | Assiettes, émission annuelle des avis de taxes, consultation fiscale. |
-| `ADMIN_TECHNIQUE` | Administration technique | Configuration, supervision, sondes et métriques (sans accès aux données privées inutiles). |
+| `TECHNICIEN_VOIRIE` | Voirie et interventions techniques | Consultation et suivi des interventions techniques sur le domaine public et les annexes. |
+| `ADMIN` | Administration et gestion fiscale | Administration du système, gestion des référentiels, assiettes et émission annuelle des avis de taxes, supervision. |
 
 ## 3. En-têtes obligatoires et traçabilité
 

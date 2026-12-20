@@ -19,8 +19,8 @@
         "INSTRUCTEUR",
         "RESPONSABLE_SERVICE",
         "REGISSEUR",
-        "ADMIN_FISCAL",
-        "ADMIN_TECHNIQUE"
+        "TECHNICIEN_VOIRIE",
+        "ADMIN"
       ]
     },
     "identityClaims": {
@@ -61,6 +61,15 @@
         "eligible": { "type": "boolean" },
         "reason": { "type": "string", "enum": ["CLEAR", "UNPAID_TAX_NOTICE", "UNKNOWN_TAXPAYER"] },
         "checkedAt": { "$ref": "#/$defs/instant" }
+      },
+      "if": {
+        "properties": { "eligible": { "const": true } }
+      },
+      "then": {
+        "properties": { "reason": { "const": "CLEAR" } }
+      },
+      "else": {
+        "properties": { "reason": { "enum": ["UNPAID_TAX_NOTICE", "UNKNOWN_TAXPAYER"] } }
       }
     },
     "paymentRequest": {
@@ -85,13 +94,25 @@
         "amount": { "type": "number", "exclusiveMinimum": 0 },
         "currency": { "const": "MAD" },
         "method": { "type": "string", "enum": ["CASH", "CARD_SIMULATED", "MOBILE_SIMULATED"] },
-        "status": { "type": "string", "enum": ["PENDING", "PAID", "FAILED", "REFUNDED"] },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "EN_ATTENTE_REGISTRE_NATIONAL", "PAID", "FAILED", "REFUNDED"]
+        },
         "receiptNumber": { "type": ["string", "null"] },
         "paidAt": {
           "oneOf": [
             { "$ref": "#/$defs/instant" },
             { "type": "null" }
           ]
+        }
+      },
+      "if": {
+        "properties": { "status": { "const": "PAID" } }
+      },
+      "then": {
+        "properties": {
+          "receiptNumber": { "$ref": "#/$defs/id" },
+          "paidAt": { "$ref": "#/$defs/instant" }
         }
       }
     },
@@ -110,4 +131,3 @@
     }
   }
 }
-
