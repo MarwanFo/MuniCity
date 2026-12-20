@@ -2,7 +2,7 @@
 
 MuniCity est un projet d’administration municipale en ligne réalisé en binôme dans le cadre du module de programmation distribuée J2EE / Jakarta EE. Le parcours prévu permet à un citoyen de prendre rendez-vous, de déposer un dossier, de régler les frais et de récupérer un document vérifiable par QR code.
 
-**État actuel** — Le cœur Jakarta EE 10 déploie une page JSP sur WildFly, initialise sa base PostgreSQL 16 avec Flyway et vérifie sa disponibilité via JPA et MicroProfile Health. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
+Le cœur Jakarta EE 10 affiche les créneaux des annexes et gère les réservations sur WildFly avec PostgreSQL 16. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
 
 ## Lancer le cœur en local
 
@@ -41,7 +41,9 @@ docker run -d --name municity-core --network municity-local -p 127.0.0.1:8080:80
 docker inspect --format '{{.State.Health.Status}}' municity-core
 ```
 
-Quand le statut passe de `starting` à `healthy`, ouvrir [MuniCity](http://localhost:8080/municity/). La page affiche **Bienvenue sur MuniCity**. Pour diagnostiquer un échec, consulter `docker logs municity-core`.
+Quand le statut passe de `starting` à `healthy`, ouvrir [MuniCity](http://localhost:8080/municity/) ou [Rendez-vous au guichet](http://localhost:8080/municity/rendez-vous). Sur une base vierge, la page affiche « Aucun créneau prévu ». Pour diagnostiquer un échec, consulter `docker logs municity-core`.
+
+Les horaires sont publics. Réserver exige un compte citoyen authentifié. Le raccordement à Keycloak dépend de B04 et devra fournir le `sub` du citoyen comme nom du principal WildFly. Le serveur recherche ce sujet dans `citoyen.sub_keycloak`. Le formulaire transmet seulement le créneau choisi et un jeton CSRF.
 
 Pour suspendre cet environnement, exécuter `docker stop municity-core municity-db`. Pour le reprendre, lancer `docker start municity-db`, attendre que PostgreSQL soit prêt, puis lancer `docker start municity-core`. Les commandes de création sont réservées au premier lancement.
 
@@ -55,6 +57,24 @@ mvn clean verify
 ```
 
 Vérifier que Maven utilise Java 21. La commande `verify` exécute les tests JUnit 5 et Mockito, applique deux fois les migrations sur PostgreSQL et vérifie la conservation des données. JaCoCo impose au moins 60 % de couverture des lignes. Consulter `target/site/jacoco/index.html`. Pour les seuls tests unitaires, utiliser `mvn test`.
+
+### 4. Tester une réservation à deux dans des navigateurs distincts
+
+Avec Docker et le JDK 21, lancer depuis la racine de la branche A05 ou après son intégration.
+
+```powershell
+docker build -t municity-core:a05 .
+mvn "-Dit.test=RM07Test,ReservationNavigateur" verify
+```
+
+Le test démarre une base PostgreSQL temporaire et deux serveurs accessibles uniquement sur la boucle locale. Chaque serveur utilise une copie du WAR avec une identité de test distincte. Le WAR de livraison et la base de développement restent intacts.
+
+1. Ouvrir les deux liens imprimés par Maven pour Amal et Bilal dans deux navigateurs avant de réserver. Conserver le nom d’hôte et le port de chaque lien pour garder les sessions séparées.
+2. Chez Amal, choisir le créneau avec une seule place. Actualiser la confirmation. La référence reste identique et le créneau affiche « Déjà réservé ».
+3. Chez Bilal, cliquer sur le même créneau depuis la page ouverte avant la réservation. Le serveur répond en HTTP 409 avec un message de conflit et les horaires actualisés.
+4. Copier uniquement la partie `?reservation=…` du lien de confirmation d’Amal et l’ajouter à l’URL de Bilal, en conservant son port. La réponse HTTP 404 préserve la confidentialité de la réservation.
+
+Les serveurs s’arrêtent après cinq minutes. Ce test simule les identités et ne valide pas la connexion Keycloak. Le test automatisé `RM07Test` vérifie la concurrence en base.
 
 ### Alternative pour Eclipse ou IntelliJ : déployer le WAR sur WildFly
 

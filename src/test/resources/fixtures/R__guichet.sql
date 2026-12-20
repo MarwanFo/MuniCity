@@ -10,8 +10,9 @@ INSERT INTO citoyen (id, sub_keycloak, nom, prenom, email) VALUES
 INSERT INTO creneau (id, annexe_id, debut, fin, capacite)
 SELECT id_creneau, a.id, debut, debut + interval '30 minutes', capacite
 FROM annexe a CROSS JOIN (VALUES
-    ('30000000-0000-0000-0000-000000000001'::uuid, now() + interval '7 days', 1),
-    ('30000000-0000-0000-0000-000000000002'::uuid, now() + interval '8 days', 2),
+    -- Instants UTC explicites. La conversion en heure locale se fait dans le cœur.
+    ('30000000-0000-0000-0000-000000000001'::uuid, (current_date + 7 + time '09:00') AT TIME ZONE 'UTC', 1),
+    ('30000000-0000-0000-0000-000000000002'::uuid, (current_date + 8 + time '11:00') AT TIME ZONE 'UTC', 2),
     ('30000000-0000-0000-0000-000000000003'::uuid, now() - interval '1 day', 1)
 ) AS horaires(id_creneau, debut, capacite)
 WHERE a.code = 'TEST';

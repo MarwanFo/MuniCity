@@ -6,6 +6,7 @@ import jakarta.ejb.TransactionAttributeType;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
+import ma.municity.dto.CreneauGuichet;
 import ma.municity.dto.PlaceOccupee;
 import ma.municity.model.Citoyen;
 import ma.municity.model.Creneau;
@@ -23,6 +24,37 @@ public class ReservationService {
 
     @PersistenceContext(unitName = "municity")
     EntityManager em;
+
+    public UUID citoyenId(String sub) {
+        return em.createQuery("select c.id from Citoyen c where c.subKeycloak = :sub", UUID.class)
+                .setParameter("sub", sub).getResultList().stream().findFirst().orElse(null);
+    }
+
+    public UUID creneauReserve(UUID reservation, UUID citoyen) {
+        return em.createQuery("""
+                select r.creneau.id from RendezVous r
+                where r.id = :id and r.citoyen.id = :citoyen and r.statut in :actifs
+                """, UUID.class)
+                .setParameter("id", reservation).setParameter("citoyen", citoyen)
+                .setParameter("actifs", List.of(Statut.RESERVE, Statut.CONFIRME))
+                .getResultList().stream().findFirst().orElse(null);
+    }
+
+    public List<CreneauGuichet> creneauxAVenir(UUID citoyen) {
+        return em.createQuery("""
+                select new ma.municity.dto.CreneauGuichet(
+                    c.id, a.nom, a.ville, c.debut, c.fin, c.capacite, count(r),
+                    sum(case when r.citoyen.id = :citoyen then 1 else 0 end))
+                from Creneau c join c.annexe a
+                left join c.rendezVous r on r.statut in :actifs
+                where c.debut > :maintenant
+                group by c.id, a.nom, a.ville, c.debut, c.fin, c.capacite
+                order by c.debut, a.nom, c.id
+                """, CreneauGuichet.class)
+                .setParameter("actifs", List.of(Statut.RESERVE, Statut.CONFIRME))
+                .setParameter("citoyen", citoyen)
+                .setParameter("maintenant", Instant.now()).getResultList();
+    }
 
     public UUID reserver(UUID citoyenId, UUID creneauId) {
         // Garder le même ordre de verrouillage pour toutes les réservations.
