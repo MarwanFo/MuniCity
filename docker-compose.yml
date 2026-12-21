@@ -1,0 +1,84 @@
+services:
+  postgres-core:
+    image: postgres:16-alpine
+    container_name: municity-postgres-core
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-municity}
+      POSTGRES_USER: ${POSTGRES_USER:-municity}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - postgres_core_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-municity} -d ${POSTGRES_DB:-municity}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  artemis-init:
+    image: alpine:3.20
+    container_name: municity-artemis-init
+    command: ["chown", "-R", "1001:1001", "/data"]
+    volumes:
+      - artemis_data:/data
+    restart: "no"
+
+  artemis:
+    image: apache/activemq-artemis:2.37.0-alpine
+    container_name: municity-artemis
+    restart: unless-stopped
+    depends_on:
+      artemis-init:
+        condition: service_completed_successfully
+    environment:
+      ARTEMIS_USER: ${ARTEMIS_USER:-municity-broker}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set in .env}
+      ANONYMOUS_LOGIN: "false"
+    ports:
+      - "127.0.0.1:${ARTEMIS_PORT:-61616}:61616"
+      - "127.0.0.1:${ARTEMIS_CONSOLE_PORT:-8161}:8161"
+    volumes:
+      - artemis_data:/var/lib/artemis-instance/data
+      - ./infra/artemis/etc-override:/var/lib/artemis-instance/etc-override:ro
+    networks:
+      - backend
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8161/console/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: municity-mailhog
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILHOG_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILHOG_UI_PORT:-8025}:8025"
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8025/api/v2/messages || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+  data:
+    driver: bridge
+
+volumes:
+  postgres_core_data:
+  artemis_data:
+
