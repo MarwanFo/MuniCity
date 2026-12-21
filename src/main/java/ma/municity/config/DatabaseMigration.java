@@ -21,9 +21,13 @@ public class DatabaseMigration {
     @PostConstruct
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
     void migrate() {
-        Flyway.configure()
+        var flyway = Flyway.configure()
                 .dataSource(dataSource)
-                .load()
-                .migrate();
+                .load();
+        if (Boolean.parseBoolean(System.getenv("MUNICITY_MIGRATIONS_EXTERNES"))) {
+            flyway.validate();
+        } else {
+            flyway.migrate();
+        }
     }
 }
