@@ -20,6 +20,7 @@ Le schéma est fermé pour limiter les données personnelles diffusées. Publier
 | JSON de test | Déclencheur | Champs ajoutés à l’enveloppe |
 | --- | --- | --- |
 | [AppointmentBooked](examples/appointment-booked.json) | Réservation acceptée pour le citoyen connecté ou saisie par un agent de guichet autorisé dans son annexe. | appointmentId, annexId et startsAt avec décalage. |
+| AppointmentOffered | Offre temporaire au premier citoyen éligible de la file de l’annexe. | appointmentId, annexId, startsAt et expiresAt. Confirmer avant expiresAt, en conservant le même appointmentId. |
 | [AppointmentCancelled](examples/appointment-cancelled.json) | Annulation d’une réservation active. | Mêmes champs et reasonCode obligatoire. |
 
 Le code `UNCONFIRMED` correspond au timer H−48, `CITIZEN_REQUEST` au titulaire et `ANNEX_CLOSURE` à une fermeture décidée par le responsable habilité. Ces codes sont proposés pour B02. Dans les exemples, le rendez-vous du 8 octobre à 09:00 +01:00 est libéré le 6 octobre à 08:00 UTC. Une offre en liste d’attente ne déclenche la réservation qu’après acceptation.
