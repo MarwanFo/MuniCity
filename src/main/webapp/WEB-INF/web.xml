@@ -6,6 +6,13 @@
 
     <display-name>MuniCity</display-name>
 
+    <filter>
+        <filter-name>journal</filter-name>
+        <filter-class>ma.municity.filter.JournalHttp</filter-class>
+    </filter>
+    <filter-mapping><filter-name>journal</filter-name><url-pattern>/*</url-pattern></filter-mapping>
+    <security-role><role-name>ADMIN</role-name></security-role>
+
     <welcome-file-list>
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
