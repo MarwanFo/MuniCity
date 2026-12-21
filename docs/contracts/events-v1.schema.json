@@ -31,6 +31,13 @@
       "oneOf": [
         { "properties": { "type": { "const": "AppointmentBooked" } } },
         {
+          "required": ["expiresAt"],
+          "properties": {
+            "type": { "const": "AppointmentOffered" },
+            "expiresAt": { "$ref": "#/$defs/instant" }
+          }
+        },
+        {
           "required": ["reasonCode"],
           "properties": {
             "type": { "const": "AppointmentCancelled" },
