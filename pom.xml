@@ -119,6 +119,7 @@
                 <configuration>
                     <excludes>
                         <exclude>**/RM07Test.java</exclude>
+                        <exclude>**/RM06Test.java</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -139,6 +140,7 @@
                                 <include>**/*IT.java</include>
                                 <include>**/*ITCase.java</include>
                                 <include>**/RM07Test.java</include>
+                                <include>**/RM06Test.java</include>
                             </includes>
                         </configuration>
                     </execution>
