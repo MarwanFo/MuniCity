@@ -1,0 +1,8 @@
+.operation .date { font-size: .92rem; font-weight: 600; color: #46625c; }
+.operation h2 { margin: 5px 0; }
+.operation .etat { display: grid; gap: 10px; justify-items: end; }
+.etat span { background: #e0f1e9; padding: 4px 12px; border-radius: 12px; color: #075b4e; }
+@media (max-width: 680px) {
+    .operation { align-items: start; flex-direction: column; gap: 10px; }
+    .operation .etat { justify-items: start; }
+}
