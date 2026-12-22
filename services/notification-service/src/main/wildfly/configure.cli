@@ -1,0 +1,65 @@
+embed-server --server-config=standalone-full-notification.xml --std-out=echo
+
+if (outcome != success) of /extension=org.wildfly.extension.microprofile.health-smallrye:read-resource
+    /extension=org.wildfly.extension.microprofile.health-smallrye:add
+end-if
+if (outcome != success) of /subsystem=microprofile-health-smallrye:read-resource
+    /subsystem=microprofile-health-smallrye:add(security-enabled=false)
+end-if
+
+if (outcome != success) of /core-service=module-loading:module-info(name=ma.municity.postgresql)
+    module add --name=ma.municity.postgresql --resources=target/postgresql.jar --dependencies=java.sql,java.naming,java.management,java.security.jgss,java.transaction.xa
+end-if
+if (outcome != success) of /subsystem=datasources/jdbc-driver=municity-postgresql:read-resource
+    /subsystem=datasources/jdbc-driver=municity-postgresql:add(driver-module-name=ma.municity.postgresql,driver-class-name=org.postgresql.Driver)
+end-if
+
+if (outcome != success) of /subsystem=datasources/data-source=NotificationDS:read-resource
+    /subsystem=datasources/data-source=NotificationDS:add(\
+        jndi-name="java:jboss/datasources/NotificationDS",\
+        driver-name=municity-postgresql,\
+        jta=true,\
+        connection-url="${env.NOTIFICATION_DB_URL}",\
+        user-name="${env.NOTIFICATION_DB_USER}",\
+        password="${env.NOTIFICATION_DB_PASSWORD}",\
+        validate-on-match=true,\
+        check-valid-connection-sql="SELECT 1",\
+        blocking-timeout-wait-millis=3000)
+end-if
+
+if (outcome != success) of /socket-binding-group=standard-sockets/remote-destination-outbound-socket-binding=remote-artemis:read-resource
+    /socket-binding-group=standard-sockets/remote-destination-outbound-socket-binding=remote-artemis:add(\
+        host="${env.ARTEMIS_HOST:artemis}",\
+        port="${env.ARTEMIS_PORT:61616}")
+end-if
+
+if (outcome != success) of /subsystem=messaging-activemq/remote-connector=remote-artemis-connector:read-resource
+    /subsystem=messaging-activemq/remote-connector=remote-artemis-connector:add(\
+        socket-binding=remote-artemis)
+end-if
+
+if (outcome != success) of /subsystem=messaging-activemq/pooled-connection-factory=notification-cf:read-resource
+    /subsystem=messaging-activemq/pooled-connection-factory=notification-cf:add(\
+        entries=["java:/jms/NotificationCF"],\
+        connectors=["remote-artemis-connector"],\
+        transaction=xa,\
+        user="${env.ARTEMIS_USER}",\
+        password="${env.ARTEMIS_PASSWORD}")
+end-if
+
+if (outcome != success) of /subsystem=messaging-activemq/external-jms-topic=municity-events:read-resource
+    /subsystem=messaging-activemq/external-jms-topic=municity-events:add(\
+        entries=["java:/jms/topic/municity.events"],\
+        destination-name=municity.events)
+end-if
+
+if (outcome != success) of /subsystem=messaging-activemq/external-jms-queue=municity-notifications:read-resource
+    /subsystem=messaging-activemq/external-jms-queue=municity-notifications:add(\
+        entries=["java:/jms/queue/municity.notifications"],\
+        destination-name=municity.notifications)
+end-if
+
+/subsystem=ejb3:write-attribute(name=default-resource-adapter-name,value=notification-cf)
+
+stop-embedded-server
+
