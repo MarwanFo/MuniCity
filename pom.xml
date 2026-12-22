@@ -48,6 +48,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>8.0.3.Final</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.eclipse.microprofile.health</groupId>
             <artifactId>microprofile-health-api</artifactId>
             <version>4.0.1</version>
@@ -144,6 +150,7 @@
                 <configuration>
                     <excludes>
                         <exclude>**/RM07Test.java</exclude>
+                        <exclude>**/RM02Test.java</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -164,6 +171,7 @@
                                 <include>**/*IT.java</include>
                                 <include>**/*ITCase.java</include>
                                 <include>**/RM07Test.java</include>
+                                <include>**/RM02Test.java</include>
                             </includes>
                         </configuration>
                     </execution>
