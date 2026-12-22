@@ -2,7 +2,8 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY pom.xml .
 COPY src/main src/main
-RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
+ARG OIDC=false
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests -Doidc=$OIDC package
 
 FROM quay.io/wildfly/wildfly:38.0.1.Final-jdk21 AS server
 WORKDIR /opt/jboss

@@ -1,5 +1,8 @@
 embed-server --server-config=standalone-municity.xml --std-out=echo
 
+# Dans cette image dédiée, l'identité provient de Jakarta Security et de Keycloak.
+/subsystem=undertow/application-security-domain=other:write-attribute(name=integrated-jaspi,value=false)
+
 if (outcome != success) of /extension=org.wildfly.extension.microprofile.health-smallrye:read-resource
     /extension=org.wildfly.extension.microprofile.health-smallrye:add
 end-if
