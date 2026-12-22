@@ -30,4 +30,7 @@ if (outcome != success) of /subsystem=datasources/data-source=MuniCityDS:read-re
         blocking-timeout-wait-millis=3000)
 end-if
 
+# Le multipart contient aussi les champs, les en-têtes et les délimiteurs.
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=max-post-size,value=10551296)
+
 stop-embedded-server

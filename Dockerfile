@@ -15,10 +15,12 @@ RUN cp wildfly/standalone/configuration/standalone.xml wildfly/standalone/config
 
 FROM eclipse-temurin:21-jre-jammy
 ENV JBOSS_HOME=/opt/jboss/wildfly
+ENV MUNICITY_PIECES_DIR=/var/lib/municity/pieces
 WORKDIR /opt/jboss
 COPY --from=server /opt/jboss/wildfly/ wildfly/
 COPY --from=build /build/target/municity.war wildfly/standalone/deployments/
-RUN chown -R 1000:1000 wildfly/standalone
+RUN chown -R 1000:1000 wildfly/standalone \
+    && install -d -m 0700 -o 1000 -g 1000 "$MUNICITY_PIECES_DIR"
 USER 1000:1000
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
