@@ -6,6 +6,9 @@
 <fmt:setBundle basename="i18n.portail"/>
 <c:set var="root" value="${pageContext.request.contextPath}"/>
 <mc:portail titre="home">
+    <c:if test="${administrateur}">
+        <p><a href="${root}/audit">${lang == 'en' ? 'Audit log' : 'Journal d’audit'}</a></p>
+    </c:if>
     <div class="hero">
         <div>
             <small><fmt:message key="portal"/></small>
