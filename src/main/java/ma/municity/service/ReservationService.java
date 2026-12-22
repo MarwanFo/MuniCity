@@ -3,6 +3,7 @@ package ma.municity.service;
 import jakarta.ejb.Stateless;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -13,6 +14,7 @@ import ma.municity.model.Creneau;
 import ma.municity.model.RendezVous;
 import ma.municity.model.RendezVous.Statut;
 import ma.municity.service.ReservationRefusee.Motif;
+import ma.municity.config.Correlation;
 
 import java.time.Instant;
 import java.util.List;
@@ -21,6 +23,9 @@ import java.util.UUID;
 @Stateless
 @TransactionAttribute(TransactionAttributeType.REQUIRED)
 public class ReservationService {
+
+    @Inject
+    Correlation correlation;
 
     @PersistenceContext(unitName = "municity")
     EntityManager em;
@@ -94,6 +99,7 @@ public class ReservationService {
 
         RendezVous reservation = new RendezVous(citoyen, creneau, place, maintenant);
         em.persist(reservation);
+        EvenementReservation.enregistrer(em, reservation.getId(), citoyen, creneau, maintenant, correlation.id());
         return reservation.getId();
     }
 }

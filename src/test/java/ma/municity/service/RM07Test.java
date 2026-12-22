@@ -1,10 +1,17 @@
 package ma.municity.service;
 
+import jakarta.jms.DeliveryMode;
+import jakarta.jms.TextMessage;
+import jakarta.json.Json;
+import ma.municity.config.Correlation;
 import ma.municity.model.Annexe;
 import ma.municity.model.Citoyen;
 import ma.municity.model.Creneau;
 import ma.municity.model.RendezVous;
 import ma.municity.service.ReservationRefusee.Motif;
+import org.apache.activemq.artemis.core.config.impl.ConfigurationImpl;
+import org.apache.activemq.artemis.core.server.embedded.EmbeddedActiveMQ;
+import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory;
 import org.flywaydb.core.Flyway;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
@@ -15,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.io.StringReader;
 import java.sql.SQLException;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
@@ -25,6 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RM07Test {
@@ -69,6 +78,7 @@ class RM07Test {
 
     @BeforeEach
     void viderReservations() throws SQLException {
+        executer("DELETE FROM evenement_sortant");
         executer("DELETE FROM rendez_vous");
     }
 
@@ -143,6 +153,7 @@ class RM07Test {
             assertEquals("RESERVE", lignes.getString("statut"));
             assertFalse(lignes.next());
         }
+        assertEquals(1, nombreEvenements());
     }
 
     @Test
@@ -154,11 +165,106 @@ class RM07Test {
             assertEquals(UUID.fromString("10000000-0000-0000-0000-000000000001"), annexe.getId());
             var service = new ReservationService();
             service.em = em;
+            service.correlation = new Correlation();
             service.reserver(AMAL, UNE_PLACE);
             em.flush();
+            assertEquals(0, nombreEvenements(), "Un autre traitement ne voit rien avant commit.");
             transaction.rollback();
         }
+        assertEquals(0, nombreEvenements());
         assertNotNull(reserver(BILAL, UNE_PLACE));
+    }
+
+    private long nombreEvenements() {
+        return sessions.fromTransaction(em -> em.createNativeQuery(
+                "SELECT count(*) FROM evenement_sortant", Long.class).getSingleResult());
+    }
+
+    @Test
+    void publicationPersistanteApresPanneArtemis() throws Exception {
+        UUID reservation = reserver(AMAL, UNE_PLACE);
+        refuser(BILAL, UNE_PLACE, Motif.CRENEAU_COMPLET);
+        assertEquals(1, nombreEvenements());
+        var publication = new PublicationJms("vm://6", null, null);
+        var broker = new EmbeddedActiveMQ().setConfiguration(new ConfigurationImpl()
+                .setPersistenceEnabled(false).setSecurityEnabled(false)
+                .addAcceptorConfiguration("test", "vm://6"));
+        try {
+            publier(publication); // Broker arrêté, la réservation reste acquise.
+            UUID eventId = sessions.fromTransaction(em -> em.createNativeQuery("""
+                    SELECT id FROM evenement_sortant
+                    WHERE publie_le IS NULL AND tentatives = 1 AND prochaine_tentative > cree_le
+                    """, UUID.class).getSingleResult());
+            broker.start();
+            try (var client = new ActiveMQConnectionFactory("vm://6");
+                 var contexte = client.createContext()) {
+                contexte.setClientID("test-a06");
+                var topic = contexte.createTopic("municity.events");
+                contexte.createDurableConsumer(topic, "reservations").close();
+                executer("UPDATE evenement_sortant SET prochaine_tentative = now()");
+                publier(publication);
+                publier(publication);
+                try (var abonnement = contexte.createDurableConsumer(topic, "reservations")) {
+                    var message = assertInstanceOf(TextMessage.class, abonnement.receive(3000));
+                    assertEquals(DeliveryMode.PERSISTENT, message.getJMSDeliveryMode());
+                    assertEquals("guichet-06", message.getJMSCorrelationID());
+                    try (var lecteur = Json.createReader(new StringReader(message.getText()))) {
+                        var json = lecteur.readObject();
+                        assertEquals(10, json.size());
+                        assertEquals(1, json.getInt("version"));
+                        assertEquals("AppointmentBooked", json.getString("type"));
+                        assertEquals(eventId.toString(), json.getString("eventId"));
+                        assertEquals("guichet-06", json.getString("correlationId"));
+                        assertEquals(reservation.toString(), json.getString("appointmentId"));
+                        assertEquals(AMAL.toString(), json.getString("citizenId"));
+                        assertEquals("amal@example.test", json.getString("recipientEmail"));
+                        assertEquals("10000000-0000-0000-0000-000000000001", json.getString("annexId"));
+                        var debut = sessions.fromTransaction(em -> em.find(Creneau.class, UNE_PLACE).getDebut());
+                        assertEquals(debut.toString(), json.getString("startsAt"));
+                        assertTrue(debut.isAfter(java.time.Instant.parse(json.getString("occurredAt"))));
+                    }
+                    assertNull(abonnement.receive(250));
+                }
+            }
+            sessions.inTransaction(em -> assertEquals(eventId, em.createNativeQuery("""
+                    SELECT id FROM evenement_sortant WHERE publie_le IS NOT NULL AND tentatives = 2
+                    """, UUID.class).getSingleResult()));
+        } finally {
+            publication.fermer();
+            broker.stop();
+        }
+    }
+
+    private void publier(PublicationJms publication) {
+        sessions.inTransaction(em -> {
+            var relais = new RelaisEvenements();
+            relais.em = em;
+            relais.publication = publication;
+            relais.publier();
+        });
+    }
+
+    @Test
+    void repriseDuMemeMessageSiLeMarquageEchoueApresEnvoi() {
+        reserver(AMAL, UNE_PLACE);
+        publier(new PublicationJms(null, null, null));
+        var publication = mock(PublicationJms.class);
+        when(publication.active()).thenReturn(true);
+        when(publication.envoyer(anyString(), anyString())).thenReturn(true);
+        try (var em = sessions.openSession()) {
+            var transaction = em.beginTransaction();
+            var relais = new RelaisEvenements();
+            relais.em = em;
+            relais.publication = publication;
+            relais.publier();
+            publier(publication); // Le second nœud saute la ligne verrouillée.
+            verify(publication).envoyer(anyString(), eq("guichet-06"));
+            transaction.rollback();
+        }
+        publier(publication);
+        var messages = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(publication, times(2)).envoyer(messages.capture(), eq("guichet-06"));
+        assertEquals(messages.getAllValues().getFirst(), messages.getAllValues().getLast());
     }
 
     @Test
@@ -220,6 +326,8 @@ class RM07Test {
         return sessions.fromTransaction(em -> {
             var service = new ReservationService();
             service.em = em;
+            service.correlation = new Correlation();
+            service.correlation.reprendre("guichet-06");
             return service.reserver(citoyen, creneau);
         });
     }
