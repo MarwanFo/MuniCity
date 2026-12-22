@@ -7,6 +7,7 @@ import ma.municity.config.Correlation;
 import ma.municity.model.Annexe;
 import ma.municity.model.Citoyen;
 import ma.municity.model.Creneau;
+import ma.municity.model.Foyer;
 import ma.municity.model.RendezVous;
 import ma.municity.service.ReservationRefusee.Motif;
 import org.apache.activemq.artemis.core.config.impl.ConfigurationImpl;
@@ -60,6 +61,7 @@ class RM07Test {
                 .addAnnotatedClass(Annexe.class)
                 .addAnnotatedClass(Citoyen.class)
                 .addAnnotatedClass(Creneau.class)
+                .addAnnotatedClass(Foyer.class)
                 .addAnnotatedClass(RendezVous.class)
                 .setProperty("hibernate.connection.url", postgres.getJdbcUrl())
                 .setProperty("hibernate.connection.username", postgres.getUsername())
