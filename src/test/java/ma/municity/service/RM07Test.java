@@ -54,10 +54,11 @@ class RM07Test {
         postgres.start();
         Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .locations("classpath:db/migration", "classpath:fixtures")
+                .locations("classpath:db/migration", "classpath:fixtures", "classpath:instruction")
                 .load().migrate();
 
         sessions = new Configuration()
+                .addAnnotatedClass(ma.municity.model.DossierInstruction.class)
                 .addAnnotatedClass(Annexe.class)
                 .addAnnotatedClass(Citoyen.class)
                 .addAnnotatedClass(Creneau.class)
@@ -134,7 +135,7 @@ class RM07Test {
                 }
                 premier = pool.submit(() -> tenter(AMAL));
                 second = pool.submit(() -> tenter(BILAL));
-                attendreDeuxTransactionsBloquees();
+                attendreDeuxTransactionsBloquees("creneau");
                 verrou.commit();
             }
 
@@ -362,7 +363,43 @@ class RM07Test {
         }
     }
 
-    private void attendreDeuxTransactionsBloquees() throws Exception {
+    @Test
+    void deuxInstructeursPourUnDossier() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2);
+             var verrou = postgres.createConnection("");
+             var stmt = verrou.createStatement()) {
+            verrou.setAutoCommit(false);
+            stmt.execute("select id from demande where numero='MC-1' for update");
+            var a = pool.submit(() -> prendre("sara"));
+            var b = pool.submit(() -> prendre("yassine"));
+            attendreDeuxTransactionsBloquees("demande");
+            verrou.commit();
+            assertNotEquals(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            try (var lignes = stmt.executeQuery("""
+                    select d.statut,d.version,u.sub_keycloak from demande d join affectation f
+                    on f.demande_id=d.id join agent u on u.id=f.instructeur_id where f.fin is null
+                    """)) {
+                assertTrue(lignes.next());
+                assertEquals("EN_INSTRUCTION", lignes.getString(1));
+                assertEquals(1, lignes.getLong(2));
+                assertEquals(a.get() ? "sara" : "yassine", lignes.getString(3));
+                assertFalse(lignes.next());
+            }
+        }
+    }
+
+    private boolean prendre(String sub) {
+        try {
+            sessions.inTransaction(em -> InstructionTestSupport.agent(em, sub).prendre("MC-1"));
+            return true;
+        } catch (InstructionService.Refus refus) {
+            assertEquals(409, refus.statut);
+            assertEquals("pris", refus.getMessage());
+            return false;
+        }
+    }
+
+    private void attendreDeuxTransactionsBloquees(String table) throws Exception {
         try (var observateur = postgres.createConnection("");
              var requete = observateur.createStatement()) {
             long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -370,8 +407,8 @@ class RM07Test {
                 try (var lignes = requete.executeQuery("""
                         SELECT count(*) FROM pg_stat_activity
                         WHERE datname = current_database() AND wait_event_type = 'Lock'
-                        AND query ILIKE '%creneau%'
-                        """)) {
+                        AND query ILIKE '%%%s%%'
+                        """.formatted(table))) {
                     lignes.next();
                     if (lignes.getInt(1) == 2) {
                         return;
@@ -379,7 +416,7 @@ class RM07Test {
                 }
                 Thread.sleep(20);
             }
-            fail("Les deux transactions n'ont pas attendu le verrou du créneau.");
+            fail("Les deux transactions n'ont pas attendu le verrou sur " + table);
         }
     }
 

@@ -152,6 +152,7 @@
                         <exclude>**/RM01Test.java</exclude>
                         <exclude>**/RM07Test.java</exclude>
                         <exclude>**/RM02Test.java</exclude>
+                        <exclude>**/RM06Test.java</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -174,6 +175,7 @@
                                 <include>**/RM01Test.java</include>
                                 <include>**/RM07Test.java</include>
                                 <include>**/RM02Test.java</include>
+                                <include>**/RM06Test.java</include>
                             </includes>
                         </configuration>
                     </execution>
