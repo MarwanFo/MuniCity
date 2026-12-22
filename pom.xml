@@ -149,6 +149,7 @@
                 <version>${surefire.version}</version>
                 <configuration>
                     <excludes>
+                        <exclude>**/RM01Test.java</exclude>
                         <exclude>**/RM07Test.java</exclude>
                         <exclude>**/RM02Test.java</exclude>
                     </excludes>
@@ -170,6 +171,7 @@
                                 <include>**/IT*.java</include>
                                 <include>**/*IT.java</include>
                                 <include>**/*ITCase.java</include>
+                                <include>**/RM01Test.java</include>
                                 <include>**/RM07Test.java</include>
                                 <include>**/RM02Test.java</include>
                             </includes>

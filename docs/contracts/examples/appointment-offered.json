@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "AppointmentOffered",
+  "eventId": "00000000-0000-4000-8000-000000000004",
+  "occurredAt": "2026-10-06T08:00:00Z",
+  "correlationId": "demo-004",
+  "appointmentId": "rdv-18",
+  "citizenId": "cit-43",
+  "recipientEmail": "attente@example.test",
+  "annexId": "ann-1",
+  "startsAt": "2026-10-08T09:00:00+01:00",
+  "expiresAt": "2026-10-06T20:00:00Z"
+}
