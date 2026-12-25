@@ -68,6 +68,9 @@ public class PaymentTransaction {
     @Column(name = "paid_at")
     private OffsetDateTime paidAt;
 
+    @Column(name = "refunded_amount_mad", nullable = false, precision = 12, scale = 2)
+    private BigDecimal refundedAmountMad = BigDecimal.ZERO;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -90,6 +93,7 @@ public class PaymentTransaction {
         this.requestHash = requestHash;
         this.receiptNumber = receiptNumber;
         this.paidAt = paidAt;
+        this.refundedAmountMad = BigDecimal.ZERO.setScale(2);
         this.createdAt = createdAt;
     }
 
@@ -105,6 +109,18 @@ public class PaymentTransaction {
     public String getRequestHash() { return requestHash; }
     public String getReceiptNumber() { return receiptNumber; }
     public OffsetDateTime getPaidAt() { return paidAt; }
+    public BigDecimal getRefundedAmountMad() { return refundedAmountMad; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+
+    public BigDecimal remainingRefundableMad() {
+        return amountMad.subtract(refundedAmountMad);
+    }
+
+    public void applyRefund(BigDecimal refundAmountMad) {
+        this.refundedAmountMad = this.refundedAmountMad.add(refundAmountMad);
+        if (this.refundedAmountMad.compareTo(this.amountMad) >= 0) {
+            this.status = PaymentStatus.REFUNDED;
+        }
+    }
 }
 

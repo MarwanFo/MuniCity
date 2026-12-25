@@ -5,6 +5,7 @@ import ma.municity.payment.model.PaymentTransaction.PaymentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,6 +16,7 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
     boolean existsByReferenceIdAndStatus(String referenceId, PaymentStatus status);
     List<PaymentTransaction> findByCitizenIdOrderByCreatedAtDesc(String citizenId);
     List<PaymentTransaction> findAllByOrderByCreatedAtDesc();
+    List<PaymentTransaction> findByPaidAtBetween(OffsetDateTime start, OffsetDateTime end);
 
     @Query(value = "SELECT NEXT VALUE FOR receipt_seq", nativeQuery = true)
     long nextReceiptSequence();
