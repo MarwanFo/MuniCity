@@ -3,7 +3,6 @@
     <deployment>
         <dependencies>
             <module name="jakarta.jms.api"/>
-            <module name="org.apache.activemq.artemis.client" services="import"/>
         </dependencies>
     </deployment>
 </jboss-deployment-structure>
