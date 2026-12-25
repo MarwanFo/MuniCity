@@ -31,10 +31,16 @@ public class DepotService {
     }
 
     public Citoyen demandeur() {
+        return demandeur(false);
+    }
+
+    private Citoyen demandeur(boolean confirmation) {
+        // quota_demande prend FOR UPDATE : éviter la conversion de deux verrous partagés.
         List<?> lignes = em.createNativeQuery("""
                 select id, prenom, nom, email from citoyen
-                where sub_keycloak=?1 and archive_le is null for share
-                """).setParameter(1, sujet()).getResultList();
+                where sub_keycloak=?1 and archive_le is null
+                """ + (confirmation ? "for update" : "for share"))
+                .setParameter(1, sujet()).getResultList();
         if (lignes.isEmpty()) throw new DepotRefuse(403, "profil");
         Object[] r = (Object[]) lignes.getFirst();
         return new Citoyen((UUID) r[0], (String) r[1], (String) r[2], (String) r[3]);
@@ -80,7 +86,7 @@ public class DepotService {
     // Le reçu ne revient au Stateful qu'après le commit des données et des pièces.
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)
     public Recu confirmer(Vue vue, List<JustificatifEnAttente> fichiers) {
-        Citoyen citoyen = demandeur();
+        Citoyen citoyen = demandeur(true);
         if (!citoyen.id().equals(vue.citoyen().id())) throw DepotRefuse.interdit();
         Recu existant = dejaDepose(vue.depot(), citoyen.id());
         if (existant != null) return existant;
