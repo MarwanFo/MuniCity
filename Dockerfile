@@ -6,6 +6,13 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
 
 FROM quay.io/wildfly/wildfly-ee-10:41.0.1.Final-1-jdk21@sha256:9cc1975b46a6cfc60febab85f5ef64fbb3e783368947c701d773fd447e7c2134 AS server
 WORKDIR /opt/jboss
+# WildFly 41.0.1 fournit Kafka 4.2.1. Réévaluer ce correctif au changement de distribution.
+ADD --checksum=sha256:109b6c65c134fd65a424563c8377510f4d42e278e9fef0961d0450173e65496a --chown=1000:0 --chmod=0644 https://repo.maven.apache.org/maven2/org/apache/kafka/kafka-clients/4.2.2/kafka-clients-4.2.2.jar /opt/jboss/wildfly/modules/system/layers/base/org/apache/kafka/client/main/
+RUN cd wildfly/modules/system/layers/base/org/apache/kafka/client/main \
+    && test -s kafka-clients-4.2.2.jar \
+    && grep -Fq 'path="kafka-clients-4.2.1.jar"' module.xml \
+    && sed -i 's/kafka-clients-4\.2\.1\.jar/kafka-clients-4.2.2.jar/' module.xml \
+    && rm kafka-clients-4.2.1.jar
 COPY --from=build /build/target/postgresql.jar target/postgresql.jar
 COPY src/main/wildfly/configure.cli .
 RUN cp wildfly/standalone/configuration/standalone.xml wildfly/standalone/configuration/standalone-municity.xml \
