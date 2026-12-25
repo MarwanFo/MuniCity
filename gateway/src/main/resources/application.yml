@@ -5,6 +5,12 @@ server:
 spring:
   application:
     name: municity-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://keycloak:8080/realms/municity/protocol/openid-connect/certs}
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8180/realms/municity}
   config:
     import: "optional:consul:${CONSUL_HOST:localhost}:${CONSUL_PORT:8500}"
   cloud:
@@ -76,4 +82,11 @@ management:
   endpoint:
     health:
       show-details: never
+
+municity:
+  security:
+    expected-audience: ${MUNICITY_API_AUDIENCE:municity-api}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${RATE_LIMIT_RPM:100}
 
