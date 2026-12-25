@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MuniCity · Régie et encaissement</title>
+    <link rel="stylesheet" href="/api/v1/payments/ui/payments.css">
+</head>
+<body class="mc">
+<header>
+    <div class="wrap bar">
+        <a class="brand" href="/municity/">
+            <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+                <rect width="36" height="36" rx="10" fill="#086254"/>
+                <path d="M7 28V13l11-7 11 7v15h-5V17l-6-4-6 4v11zm9 0v-8l2-1.5 2 1.5v8" fill="white"/>
+            </svg>
+            MuniCity
+        </a>
+        <div class="header-actions">
+            <span data-i18n="header.context">Régie municipale</span>
+            <button type="button" id="lang-toggle" class="secondary" aria-label="Changer de langue">EN</button>
+        </div>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="intro" aria-labelledby="hero-title">
+        <div>
+            <p class="kicker" data-i18n="hero.kicker">ENCAISSEMENT &amp; QUITTANCES</p>
+            <h1 id="hero-title" data-i18n="hero.title">Guichet du régisseur</h1>
+            <p data-i18n="hero.subtitle">Encaissez un dossier ou un avis de taxe avec contrôle serveur du montant dû et génération de quittance PDF.</p>
+        </div>
+        <img src="/api/v1/payments/ui/annexe.svg" alt="" width="320" height="155">
+    </section>
+
+    <div id="feedback" class="notice hidden" role="status"></div>
+
+    <div class="section-title">
+        <h2 data-i18n="form.heading">Nouvel encaissement</h2>
+        <span data-i18n="form.unit">Montants contrôlés en MAD</span>
+    </div>
+
+    <div class="panel">
+        <form id="payment-form" novalidate>
+            <div class="fields">
+                <div>
+                    <label for="referenceId" data-i18n="form.ref">Référence dossier / avis</label>
+                    <div class="hint" data-i18n="form.refHint">Ex. AVIS-2026-0042 ou dem-54</div>
+                    <input id="referenceId" name="referenceId" class="control" type="text" required aria-describedby="err-referenceId">
+                    <div id="err-referenceId" class="field-error hidden"></div>
+                </div>
+                <div>
+                    <label for="citizenId" data-i18n="form.citizenId">Identifiant citoyen</label>
+                    <div class="hint" data-i18n="form.citizenIdHint">Référence opaque du contribuable (ex. cit-42)</div>
+                    <input id="citizenId" name="citizenId" class="control" type="text" required aria-describedby="err-citizenId">
+                    <div id="err-citizenId" class="field-error hidden"></div>
+                </div>
+                <div>
+                    <label for="method" data-i18n="form.method">Mode de paiement</label>
+                    <select id="method" name="method" class="control">
+                        <option value="CASH" data-i18n="method.CASH">Espèces au guichet</option>
+                        <option value="CARD_SIMULATED" data-i18n="method.CARD_SIMULATED">Carte simulée</option>
+                        <option value="MOBILE_SIMULATED" data-i18n="method.MOBILE_SIMULATED">Paiement mobile simulé</option>
+                    </select>
+                </div>
+            </div>
+            <div class="actions-row">
+                <button type="submit" id="pay-btn" data-i18n="form.submit">Encaisser</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="section-title">
+        <h2 data-i18n="list.heading">Encaissements et quittances</h2>
+        <span data-i18n="list.tz">Heure du Maroc</span>
+    </div>
+
+    <div id="payments-list" aria-live="polite"></div>
+</main>
+
+<script src="/api/v1/payments/ui/payments.js" defer></script>
+</body>
+</html>
+
