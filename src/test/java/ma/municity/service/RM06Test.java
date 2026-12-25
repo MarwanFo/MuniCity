@@ -1,5 +1,8 @@
 package ma.municity.service;
 
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
+import jakarta.persistence.OneToOne;
 import ma.municity.model.*;
 import org.flywaydb.core.Flyway;
 import org.hibernate.Session;
@@ -24,9 +27,16 @@ class RM06Test {
         pg.start();
         Flyway.configure().dataSource(pg.getJdbcUrl(),pg.getUsername(),pg.getPassword())
                 .locations("classpath:db/migration","classpath:fixtures","classpath:instruction").load().migrate();
-        sessions = new Configuration().addAnnotatedClass(DossierInstruction.class)
+        var configuration = new Configuration().addAnnotatedClass(DossierInstruction.class)
                 .addAnnotatedClass(Annexe.class).addAnnotatedClass(Citoyen.class)
-                .addAnnotatedClass(Creneau.class).addAnnotatedClass(RendezVous.class)
+                .addAnnotatedClass(Creneau.class).addAnnotatedClass(RendezVous.class);
+        // Le profil A07 ajoute la relation Citoyen.foyer au modèle de réservation.
+        for (var champ : Citoyen.class.getDeclaredFields()) {
+            if (champ.isAnnotationPresent(OneToOne.class)) {
+                configuration.addAnnotatedClass(champ.getType());
+            }
+        }
+        sessions = configuration
                 .setProperty("hibernate.connection.url",pg.getJdbcUrl())
                 .setProperty("hibernate.connection.username",pg.getUsername())
                 .setProperty("hibernate.connection.password",pg.getPassword())
@@ -115,6 +125,16 @@ class RM06Test {
     private UUID reserver(int n) {
         var service = new ReservationService();
         service.em = em;
+        // Hors conteneur CDI, chaque réservation doit avoir son propre contexte de corrélation (A06).
+        for (var champ : ReservationService.class.getDeclaredFields()) {
+            if (champ.isAnnotationPresent(Inject.class) && champ.getType().isAnnotationPresent(RequestScoped.class)) {
+                try {
+                    champ.set(service, champ.getType().getConstructor().newInstance());
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError("Initialisation impossible de " + champ.getName(), e);
+                }
+            }
+        }
         return service.reserver(UUID.fromString("20000000-0000-0000-0000-000000000001"),
                 UUID.fromString("30000000-0000-0000-0000-00000000000"+n));
     }
