@@ -40,12 +40,14 @@ class DatabaseMigrationIT {
                 }
                 try (var result = statement.executeQuery("""
                         SELECT version FROM flyway_schema_history
-                        WHERE version IN ('1', '2') AND success ORDER BY installed_rank
+                        WHERE version IN ('1', '2', '3') AND success ORDER BY installed_rank
                         """)) {
                     assertTrue(result.next());
                     assertEquals("1", result.getString(1));
                     assertTrue(result.next());
                     assertEquals("2", result.getString(1));
+                    assertTrue(result.next());
+                    assertEquals("3", result.getString(1));
                     assertFalse(result.next());
                 }
                 try (var result = statement.executeQuery("SELECT 1 FROM citoyen WHERE sub_keycloak = 'test-a'")) {

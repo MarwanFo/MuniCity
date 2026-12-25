@@ -34,4 +34,8 @@ public class Citoyen {
     public UUID getId() {
         return id;
     }
+
+    public String getEmail() {
+        return email;
+    }
 }
