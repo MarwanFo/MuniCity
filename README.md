@@ -108,7 +108,7 @@ curl.exe -fsS http://localhost:8080/municity/
 
 | Paramètre | Valeur attendue |
 | --- | --- |
-| Construction | Contexte à la racine, fichier `Dockerfile`. WildFly 38.0.1.Final et JRE 21, utilisateur `1000:1000`. |
+| Construction | Contexte à la racine, fichier `Dockerfile`. WildFly EE 10 41.0.1.Final et JRE 21, utilisateur `1000:1000`. |
 | Base dédiée | PostgreSQL 16 prêt avant le démarrage du cœur. L’utilisateur doit pouvoir créer les tables dans le schéma `public`. |
 | `MUNICITY_DB_URL` | URL JDBC, par exemple `jdbc:postgresql://municity-db:5432/municity`. Adapter le nom DNS au service PostgreSQL du réseau Compose. |
 | `MUNICITY_DB_USER`, `MUNICITY_DB_PASSWORD` | Identifiants de la base du cœur fournis à l’exécution. |
@@ -160,6 +160,8 @@ Chaque composant persistant gère sa propre base. Les échanges synchrones utili
 **Premier scénario d’intégration** — Marwan enregistre un rendez-vous et publie l’événement `AppointmentBooked`. Le service de Chaymae consomme le message et envoie une confirmation dans MailHog. Le binôme vérifie qu’une nouvelle tentative sur le même créneau et le rejeu du message laissent une seule réservation et un seul courriel.
 
 ## Suivre une contribution
+
+Le [guide de CI et de livraison](docs/core/ci-livraison.md) décrit les contrôles bloquants, les variables SonarCloud, les rapports GitHub Actions et les noms d’images GHCR à vérifier avec le Compose de production.
 
 1. Choisir une [issue du dépôt](https://github.com/MarwanFo/MuniCity/issues) et déplacer sa carte de **À faire** vers **En cours**. Le préfixe `[S1]` à `[S8]` indique la semaine prévue.
 2. Partir de `develop` à jour et créer une branche `feature/F-xx-description` ou `fix/description`. Référencer le numéro de l’issue dans le commit.
