@@ -130,6 +130,12 @@ Chaque membre écrit les tests et la documentation de ses composants et relit le
 
 ## Architecture cible du binôme
 
+La [contribution au rapport](docs/rapport/partie-marwan.md) présente les cas d’utilisation, le modèle et RM-01. Le [guide de transfert](docs/rapport/transfert-reservation.md) détaille la démonstration de concurrence sur la branche A05.
+
+Vidéo de démonstration du binôme : lien à ajouter après enregistrement et vérification des droits d’accès.
+
+Les comptes par rôle et leurs instructions seront documentés après validation du realm partagé. Les identités fictives de la démonstration A05 sont créées dans son environnement de test.
+
 ```mermaid
 flowchart LR
     Web[Navigateur] --> Gateway[API Gateway]
