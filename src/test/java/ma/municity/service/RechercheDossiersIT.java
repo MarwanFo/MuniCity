@@ -92,7 +92,9 @@ class RechercheDossiersIT {
             LocalDate jour = LocalDate.of(2026, 6, 2);
             var filtres = new FiltresDossiers("MC-20", "amal test", "naissance", "deposee", "sUd", jour, 1);
             var page = agent.rechercher(filtres);
-            assertEquals(12, page.total());
+            assertEquals(4, page.total());
+            assertEquals(8, agent.rechercher(new FiltresDossiers("MC-20", "amal test", "naissance",
+                    "accordee", "sUd", jour, 1)).total());
             assertEquals(jour, page.lignes().getFirst().date());
             assertEquals(0, agent.rechercher(new FiltresDossiers("MC-20", "Test Amal", "ACTE",
                     "DEPOSEE", "Sud", jour.minusDays(1), 1)).total());
