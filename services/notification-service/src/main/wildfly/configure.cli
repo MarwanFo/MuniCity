@@ -47,16 +47,14 @@ if (outcome != success) of /subsystem=messaging-activemq/pooled-connection-facto
         password="${env.ARTEMIS_PASSWORD}")
 end-if
 
-if (outcome != success) of /subsystem=messaging-activemq/external-jms-topic=municity-events:read-resource
-    /subsystem=messaging-activemq/external-jms-topic=municity-events:add(\
-        entries=["java:/jms/topic/municity.events"],\
-        destination-name=municity.events)
+if (outcome != success) of /subsystem=messaging-activemq/external-jms-topic=municity.events:read-resource
+    /subsystem=messaging-activemq/external-jms-topic=municity.events:add(\
+        entries=["java:/jms/topic/municity.events"],enable-amq1-prefix=false)
 end-if
 
-if (outcome != success) of /subsystem=messaging-activemq/external-jms-queue=municity-notifications:read-resource
-    /subsystem=messaging-activemq/external-jms-queue=municity-notifications:add(\
-        entries=["java:/jms/queue/municity.notifications"],\
-        destination-name=municity.notifications)
+if (outcome != success) of /subsystem=messaging-activemq/external-jms-queue=municity.notifications:read-resource
+    /subsystem=messaging-activemq/external-jms-queue=municity.notifications:add(\
+        entries=["java:/jms/queue/municity.notifications"],enable-amq1-prefix=false)
 end-if
 
 /subsystem=ejb3:write-attribute(name=default-resource-adapter-name,value=notification-cf)

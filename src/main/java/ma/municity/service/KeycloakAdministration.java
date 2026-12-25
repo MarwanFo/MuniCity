@@ -103,7 +103,7 @@ public class KeycloakAdministration {
     private String jeton() {
         if (base == null || client == null || client.isBlank() || secret == null || secret.isBlank()
                 || !(base.startsWith("https://") || (Boolean.parseBoolean(System.getenv("MUNICITY_KC_DEMO"))
-                && base.equals("http://keycloak:8080")))) {
+                && (base.equals("http://keycloak:8080") || base.equals("http://keycloak:8180"))))) {
             throw new AdministrationRefusee(503, "Connexion au service d’identité non configurée.");
         }
         var demande = HttpRequest.newBuilder(URI.create(base + "/realms/municity/protocol/openid-connect/token"))

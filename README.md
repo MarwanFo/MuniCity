@@ -4,7 +4,38 @@ MuniCity est un projet d’administration municipale en ligne réalisé en binô
 
 Le cœur Jakarta EE 10 affiche les créneaux des annexes et gère les réservations sur WildFly avec PostgreSQL 16. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
 
-## Lancer le cœur en local
+## Démarrer la plateforme intégrée
+
+Depuis la racine de cette branche, avec Docker Desktop en mode conteneurs Linux, lancer
+
+```powershell
+docker compose up -d
+```
+
+Le premier démarrage télécharge les images et compile les six modules. Suivre le démarrage avec `docker compose ps -a`. Les tâches `init` et `seed` se terminent avec le code 0. Attendre que la Gateway soit en bonne santé avant d’ouvrir [le portail](http://127.0.0.1:8090/municity/). Utiliser exactement cette adresse pour la redirection Keycloak.
+
+Le projet Compose `municity-local` génère les secrets dans des volumes locaux. Pour afficher le mot de passe des comptes fictifs dans un terminal privé, exécuter
+
+```powershell
+docker compose run --rm --no-deps -T init cat /private/demo
+```
+
+Les deux citoyens utilisent `citoyen.demo` et `citoyen2.demo`. Les agents utilisent `instructeur.demo`, `responsable.demo`, `guichet.demo`, `regisseur.demo`, `voirie.demo` ou `admin.demo`. Ouvrir deux profils de navigateur pour tester la concurrence. Le portail local utilise le client confidentiel `portal-local` de Keycloak pour Jakarta Security 3.0. Le client `municity-core` exige PKCE S256 pour les essais d’API.
+
+| Service | Accès local |
+| --- | --- |
+| Gateway | [Santé](http://127.0.0.1:8090/actuator/health) |
+| Keycloak | [Realm MuniCity](http://127.0.0.1:8180/realms/municity/.well-known/openid-configuration) |
+| MailHog | [Courriels de test](http://127.0.0.1:8025/) |
+| Registre SOAP | [WSDL](http://127.0.0.1:8095/ws/registry?wsdl) |
+| Prometheus | [Cibles](http://127.0.0.1:9090/targets) |
+| Grafana | [Tableau MuniCity](http://127.0.0.1:3000/d/municity-overview) |
+
+Pour Grafana, utiliser `admin` et remplacer `/private/demo` par `/private/grafana` dans la commande ci-dessus. Les API de taxes, de paiements et de notifications passent par la Gateway sous `/api/v1` avec un jeton Bearer.
+
+Pour arrêter la plateforme en conservant les données et les secrets, utiliser `docker compose down`. Relancer avec la commande de démarrage. Après modification du code, ajouter `--build` pour reconstruire les images concernées.
+
+## Lancer le cœur seul en local
 
 Les exemples utilisent PowerShell et Docker Desktop en mode conteneurs Linux. Le lancement avec Docker nécessite uniquement Git et Docker. Pour compiler sur le poste, installer également un JDK 21 référencé par `JAVA_HOME` et Maven 3.9+.
 

@@ -49,6 +49,8 @@ spring:
           uri: ${CORE_ROUTE_URI:lb://municity-core}
           predicates:
             - Path=/municity,/municity/**
+          filters:
+            - PreserveHostHeader
 
         # Microservice Taxes locales (B09 / B10)
         - id: tax-service
@@ -67,12 +69,16 @@ spring:
           uri: ${NOTIFICATION_ROUTE_URI:lb://notification-service}
           predicates:
             - Path=/api/v1/notifications/**
+          filters:
+            - PrefixPath=/notification-service
 
         # WebSocket Notifications temps réel (B16)
         - id: notification-ws
           uri: ${NOTIFICATION_WS_URI:lb:ws://notification-service}
           predicates:
             - Path=/ws/notifications/**
+          filters:
+            - PrefixPath=/notification-service
 
 management:
   endpoints:
