@@ -8,7 +8,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -16,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,15 +49,17 @@ public class RbacAndIdentityFilter implements GlobalFilter, Ordered {
         // Toujours supprimer les en-têtes internes potentiellement forgés par un client externe.
         ServerHttpRequest original = exchange.getRequest();
         String path = original.getPath().value();
-        if (!path.startsWith("/api/v1/") && !path.startsWith("/ws/notifications/")) {
+        if (!path.startsWith("/api/v1/") && !path.equals("/ws/notifications")
+                && !path.startsWith("/ws/notifications/")) {
             ServerHttpRequest sanitized = withIdentityHeaders(original, null, null, null);
             return chain.filter(exchange.mutate().request(sanitized).build());
         }
 
         return exchange.getPrincipal()
-                .cast(Authentication.class)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty())
                 .flatMap(auth -> {
-                    if (!(auth instanceof JwtAuthenticationToken jwtAuth)) {
+                    if (!(auth.orElse(null) instanceof JwtAuthenticationToken jwtAuth)) {
                         return errorWriter.write(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
                                 "Authentification requise.");
                     }
@@ -78,9 +80,7 @@ public class RbacAndIdentityFilter implements GlobalFilter, Ordered {
                     ServerHttpRequest enriched = withIdentityHeaders(
                             original, sub, citizenId, String.join(",", roles));
                     return chain.filter(exchange.mutate().request(enriched).build());
-                })
-                .switchIfEmpty(errorWriter.write(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
-                        "Authentification requise."));
+                });
     }
 
     private static ServerHttpRequest withIdentityHeaders(
@@ -135,7 +135,7 @@ public class RbacAndIdentityFilter implements GlobalFilter, Ordered {
             return roles.contains("CITOYEN") && HttpMethod.GET.equals(method);
         }
 
-        if (path.startsWith("/api/v1/payments/")) {
+        if (path.equals("/api/v1/payments") || path.startsWith("/api/v1/payments/")) {
             return roles.stream().anyMatch(PAYMENT_ROLES::contains);
         }
 

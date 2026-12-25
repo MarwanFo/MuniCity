@@ -5,6 +5,7 @@ COPY src/main src/main
 RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 openssl sqlite-libs
 WORKDIR /app
 RUN addgroup -g 1000 -S municity && adduser -u 1000 -S municity -G municity
 COPY --from=build /build/target/municity-gateway.jar /app/municity-gateway.jar

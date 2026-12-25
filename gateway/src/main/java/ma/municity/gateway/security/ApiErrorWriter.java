@@ -1,7 +1,7 @@
 package ma.municity.gateway.security;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import ma.municity.gateway.filter.CorrelationIdFilter;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -54,7 +54,7 @@ public class ApiErrorWriter {
         byte[] bytes;
         try {
             bytes = MAPPER.writeValueAsBytes(body);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             bytes = ("{\"status\":" + status.value() + ",\"error\":\"" + errorCode + "\"}")
                     .getBytes(StandardCharsets.UTF_8);
         }

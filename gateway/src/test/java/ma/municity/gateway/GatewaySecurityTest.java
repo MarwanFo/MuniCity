@@ -32,6 +32,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewaySecurityTest {
 
@@ -119,6 +120,11 @@ class GatewaySecurityTest {
 
         // Wrong role for payments (TECHNICIEN_VOIRIE cannot access /api/v1/payments/**)
         String voirie = signToken("sub-voirie", null, List.of("municity-api"), List.of("TECHNICIEN_VOIRIE"), 300);
+        webTestClient.get()
+                .uri("/api/v1/payments")
+                .header("Authorization", "Bearer " + voirie)
+                .exchange()
+                .expectStatus().isForbidden();
         webTestClient.get()
                 .uri("/api/v1/payments/pay-1001")
                 .header("Authorization", "Bearer " + voirie)

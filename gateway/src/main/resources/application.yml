@@ -34,51 +34,53 @@ spring:
         default-context: gateway
         data-key: data
     gateway:
-      forwarded:
-        enabled: true
-      x-forwarded:
-        enabled: true
-        for-enabled: true
-        host-enabled: true
-        port-enabled: true
-        proto-enabled: true
-        prefix-enabled: true
-      routes:
-        # Cœur Jakarta EE (A08 : préserve /municity et X-Forwarded-* pour OIDC)
-        - id: municity-core
-          uri: ${CORE_ROUTE_URI:lb://municity-core}
-          predicates:
-            - Path=/municity,/municity/**
-          filters:
-            - PreserveHostHeader
+      server:
+        webflux:
+          forwarded:
+            enabled: true
+          x-forwarded:
+            enabled: true
+            for-enabled: true
+            host-enabled: true
+            port-enabled: true
+            proto-enabled: true
+            prefix-enabled: true
+          routes:
+            # Cœur Jakarta EE (A08 : préserve /municity et X-Forwarded-* pour OIDC)
+            - id: municity-core
+              uri: ${CORE_ROUTE_URI:lb://municity-core}
+              predicates:
+                - Path=/municity,/municity/**
+              filters:
+                - PreserveHostHeader
 
-        # Microservice Taxes locales (B09 / B10)
-        - id: tax-service
-          uri: ${TAX_ROUTE_URI:lb://tax-service}
-          predicates:
-            - Path=/api/v1/taxpayers/**,/api/v1/taxes/**
+            # Microservice Taxes locales (B09 / B10)
+            - id: tax-service
+              uri: ${TAX_ROUTE_URI:lb://tax-service}
+              predicates:
+                - Path=/api/v1/taxpayers/**,/api/v1/taxes/**
 
-        # Microservice Paiements et quittances (B14 / B15)
-        - id: payment-service
-          uri: ${PAYMENT_ROUTE_URI:lb://payment-service}
-          predicates:
-            - Path=/api/v1/payments/**
+            # Microservice Paiements et quittances (B14 / B15)
+            - id: payment-service
+              uri: ${PAYMENT_ROUTE_URI:lb://payment-service}
+              predicates:
+                - Path=/api/v1/payments/**
 
-        # Microservice Notifications (B05 / B06 / B16)
-        - id: notification-service
-          uri: ${NOTIFICATION_ROUTE_URI:lb://notification-service}
-          predicates:
-            - Path=/api/v1/notifications/**
-          filters:
-            - PrefixPath=/notification-service
+            # Microservice Notifications (B05 / B06 / B16)
+            - id: notification-service
+              uri: ${NOTIFICATION_ROUTE_URI:lb://notification-service}
+              predicates:
+                - Path=/api/v1/notifications/**
+              filters:
+                - PrefixPath=/notification-service
 
-        # WebSocket Notifications temps réel (B16)
-        - id: notification-ws
-          uri: ${NOTIFICATION_WS_URI:lb:ws://notification-service}
-          predicates:
-            - Path=/ws/notifications/**
-          filters:
-            - PrefixPath=/notification-service
+            # WebSocket Notifications temps réel (B16)
+            - id: notification-ws
+              uri: ${NOTIFICATION_WS_URI:lb:ws://notification-service}
+              predicates:
+                - Path=/ws/notifications/**
+              filters:
+                - PrefixPath=/notification-service
 
 management:
   endpoints:
