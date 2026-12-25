@@ -60,6 +60,18 @@ public class ReservationService {
                     "Ce créneau est complet. Veuillez choisir un autre créneau.");
         }
 
+        long futurs = em.createQuery("""
+                select count(r) from RendezVous r where r.citoyen = :citoyen
+                and r.creneau.debut > :instant and r.statut in :actifs
+                """, Long.class).setParameter("citoyen", citoyen).setParameter("instant", maintenant)
+                .setParameter("actifs", List.of(Statut.RESERVE, Statut.CONFIRME)).getSingleResult();
+        if (futurs >= 2) {
+            throw new ReservationRefusee(Motif.QUOTA_ATTEINT, "Vous avez déjà deux rendez-vous à venir.");
+        }
+        if (Boolean.TRUE.equals(em.createNativeQuery("select suspension_en_ligne(?1, current_timestamp)")
+                .setParameter(1, citoyenId).getSingleResult())) {
+            throw new ReservationRefusee(Motif.SUSPENSION, "Réservation en ligne suspendue pour trois mois après quatre absences.");
+        }
         RendezVous reservation = new RendezVous(citoyen, creneau, place, maintenant);
         em.persist(reservation);
         return reservation.getId();
