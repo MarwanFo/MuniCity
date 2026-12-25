@@ -13,6 +13,7 @@ import ma.municity.notification.email.EmailSender;
 import ma.municity.notification.event.DomainEvent;
 import ma.municity.notification.event.EventParser;
 import ma.municity.notification.model.NotificationJob;
+import ma.municity.notification.sms.SmsSender;
 
 import java.util.UUID;
 
@@ -34,6 +35,12 @@ public class NotificationDispatchService {
     @Inject
     NotificationAttemptRecorder attemptRecorder;
 
+    @Inject
+    SmsSender smsSender;
+
+    @Inject
+    NotificationHistoryService historyService;
+
     @TransactionAttribute(TransactionAttributeType.SUPPORTS)
     public DispatchResult dispatch(UUID jobId) {
         NotificationJob job = em.find(NotificationJob.class, jobId);
@@ -50,6 +57,13 @@ public class NotificationDispatchService {
         try {
             emailSender.send(email);
             attemptRecorder.recordSent(jobId);
+            if (smsSender != null) {
+                smsSender.send(event.citizenId(), email.subject(), event.correlationId());
+            }
+            if (historyService != null) {
+                historyService.recordAndPush(
+                        event.eventId(), event.citizenId(), event.type(), email.subject(), email.body());
+            }
             return DispatchResult.SENT;
         } catch (EmailDeliveryException ex) {
             attemptRecorder.recordFailure(

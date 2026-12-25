@@ -1,0 +1,153 @@
+/* Composant intégrable Notifications B16 — isolé sous .mc-notifications (DESIGN_SYSTEM.md) */
+.mc-notifications {
+  --mc-surface: #ffffff;
+  --mc-ink: #183d37;
+  --mc-muted: #536b66;
+  --mc-border: #dbe5df;
+  --mc-primary: #086254;
+  --mc-hover: #034b40;
+  --mc-hero: #e0f1e9;
+  --mc-focus: #b9501b;
+  --mc-state: #09604f;
+  --mc-dot: #259871;
+  font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+  color: var(--mc-ink);
+}
+
+.mc-notifications *,
+.mc-notifications *::before,
+.mc-notifications *::after {
+  box-sizing: border-box;
+}
+
+.mc-notifications .mc-notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.mc-notifications .mc-notif-header h2 {
+  margin: 0;
+  font-size: 1.42rem;
+  letter-spacing: -0.025em;
+  color: var(--mc-ink);
+}
+
+.mc-notifications .mc-notif-count {
+  font-size: 0.94rem;
+  color: var(--mc-muted);
+  font-weight: 600;
+}
+
+.mc-notifications .mc-notif-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  background: var(--mc-surface);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  padding: 20px 24px;
+  margin-bottom: 12px;
+}
+
+.mc-notifications .mc-notif-body {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.mc-notifications .mc-notif-body h3 {
+  margin: 0 0 4px;
+  font-size: 1.08rem;
+  font-weight: 650;
+  color: var(--mc-ink);
+}
+
+.mc-notifications .mc-notif-meta {
+  font-size: 0.94rem;
+  color: var(--mc-muted);
+}
+
+.mc-notifications .mc-notif-unread {
+  color: var(--mc-state);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.mc-notifications .mc-notif-unread::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mc-dot);
+  margin-right: 8px;
+}
+
+.mc-notifications .mc-notif-read {
+  color: var(--mc-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mc-notifications .mc-notif-btn {
+  padding: 11px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--mc-primary);
+  background: var(--mc-surface);
+  color: var(--mc-primary);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mc-notifications .mc-notif-btn:hover {
+  background: var(--mc-hero);
+}
+
+.mc-notifications .mc-notif-btn:focus-visible {
+  outline: 3px solid var(--mc-focus);
+  outline-offset: 4px;
+}
+
+.mc-notifications .mc-notif-empty {
+  background: var(--mc-surface);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  padding: 36px 22px;
+  text-align: center;
+  color: var(--mc-muted);
+}
+
+.mc-notifications .mc-notif-pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.mc-notifications .mc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .mc-notifications .mc-notif-card {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px;
+  }
+  .mc-notifications .mc-notif-body {
+    flex-basis: 100%;
+  }
+}
+
