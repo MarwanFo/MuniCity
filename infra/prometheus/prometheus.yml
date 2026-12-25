@@ -1,0 +1,34 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: municity-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['gateway:8090']
+
+  - job_name: municity-tax-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['tax-service:8091']
+
+  - job_name: municity-payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['payment-service:8092']
+
+  - job_name: municity-core
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['core:9990']
+
+  - job_name: municity-notification-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['notification-service:9990']
+
+  - job_name: municity-artemis
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['artemis:8161']
