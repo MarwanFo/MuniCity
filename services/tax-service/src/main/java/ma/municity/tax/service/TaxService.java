@@ -5,11 +5,15 @@ import ma.municity.tax.dto.IssueNoticesResponse;
 import ma.municity.tax.dto.TaxAssetDto;
 import ma.municity.tax.dto.TaxEligibilityDto;
 import ma.municity.tax.dto.TaxNoticeDto;
+import ma.municity.tax.dto.TaxPenaltyRunResult;
+import ma.municity.tax.dto.TaxpayerHistoryDto;
 import ma.municity.tax.model.TaxAsset;
 import ma.municity.tax.model.TaxNotice;
 import ma.municity.tax.model.TaxNotice.NoticeStatus;
+import ma.municity.tax.model.TaxReminderEvent;
 import ma.municity.tax.repository.TaxAssetRepository;
 import ma.municity.tax.repository.TaxNoticeRepository;
+import ma.municity.tax.repository.TaxReminderEventRepository;
 import ma.municity.tax.security.CallerIdentity;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,10 +37,17 @@ public class TaxService {
 
     private final TaxAssetRepository assetRepository;
     private final TaxNoticeRepository noticeRepository;
+    private final TaxReminderEventRepository reminderRepository;
+    private final TaxEventPublisher eventPublisher;
 
-    public TaxService(TaxAssetRepository assetRepository, TaxNoticeRepository noticeRepository) {
+    public TaxService(TaxAssetRepository assetRepository,
+                      TaxNoticeRepository noticeRepository,
+                      TaxReminderEventRepository reminderRepository,
+                      TaxEventPublisher eventPublisher) {
         this.assetRepository = assetRepository;
         this.noticeRepository = noticeRepository;
+        this.reminderRepository = reminderRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -176,21 +187,105 @@ public class TaxService {
     }
 
     @Transactional(readOnly = true)
-    public TaxEligibilityDto checkEligibility(String citizenId, CallerIdentity caller) {
+    public TaxEligibilityDto checkEligibility(String citizenId, LocalDate asOfDateOverride, CallerIdentity caller) {
         caller.requireCanReadCitizen(citizenId);
         List<TaxNotice> notices = noticeRepository.findByCitizenIdOrderByFiscalYearDescIssuedAtDesc(citizenId);
         OffsetDateTime now = OffsetDateTime.now(CASABLANCA);
         if (notices.isEmpty() && assetRepository.findByCitizenIdOrderByCreatedAtDesc(citizenId).isEmpty()) {
             return new TaxEligibilityDto(citizenId, false, "UNKNOWN_TAXPAYER", now);
         }
-        LocalDate cutoff = now.toLocalDate().minusMonths(12);
+        LocalDate evaluationDate = asOfDateOverride != null ? asOfDateOverride : now.toLocalDate();
         boolean hasBlocked = notices.stream()
                 .anyMatch(n -> (n.getStatus() == NoticeStatus.TO_PAY || n.getStatus() == NoticeStatus.OVERDUE)
-                        && n.getDueDate().isBefore(cutoff));
+                        && TaxPenaltyCalculator.blocksCommercialAuthorization(n.getDueDate(), evaluationDate));
         if (hasBlocked) {
             return new TaxEligibilityDto(citizenId, false, "UNPAID_TAX_NOTICE", now);
         }
         return new TaxEligibilityDto(citizenId, true, "CLEAR", now);
+    }
+
+    /**
+     * Applique les majorations RM-04 (10 % + 0,5 %/mois) et émet une relance unique par mois de retard.
+     */
+    @Transactional
+    public TaxPenaltyRunResult applyPenaltiesAndReminders(LocalDate asOfDate, String correlationId, CallerIdentity caller) {
+        if (!caller.canManageTaxes()) {
+            throw new TaxServiceException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Seul l'administrateur fiscal peut exécuter le calcul des majorations.");
+        }
+        LocalDate effectiveDate = asOfDate != null ? asOfDate : LocalDate.now(CASABLANCA);
+        String cid = (correlationId == null || correlationId.isBlank()) ? UUID.randomUUID().toString() : correlationId;
+        OffsetDateTime now = OffsetDateTime.now(CASABLANCA);
+
+        List<TaxNotice> overdue = noticeRepository.findByStatusInAndDueDateBefore(
+                List.of(NoticeStatus.TO_PAY, NoticeStatus.OVERDUE), effectiveDate);
+
+        int remindersPublished = 0;
+        List<TaxNoticeDto> updatedDtos = new ArrayList<>();
+
+        for (TaxNotice notice : overdue) {
+            TaxPenaltyCalculator.PenaltyBreakdown breakdown = TaxPenaltyCalculator.calculate(
+                    notice.getPrincipalAmountMad(), notice.getDueDate(), effectiveDate);
+            notice.applyOverduePenalty(breakdown.penaltyMad(), breakdown.totalMad());
+
+            if (reminderRepository.findByNoticeIdAndMonthsOverdue(notice.getId(), breakdown.completedMonthsOverdue()).isEmpty()) {
+                UUID eventId = UUID.randomUUID();
+                TaxReminderEvent reminder = new TaxReminderEvent(
+                        eventId,
+                        notice.getId(),
+                        notice.getCitizenId(),
+                        breakdown.completedMonthsOverdue(),
+                        breakdown.penaltyMad(),
+                        breakdown.totalMad(),
+                        cid,
+                        now
+                );
+                reminderRepository.save(reminder);
+                notice.markReminderSent(breakdown.completedMonthsOverdue(), now);
+                eventPublisher.publishTaxOverdueReminder(eventId, notice, breakdown.completedMonthsOverdue(), cid);
+                remindersPublished++;
+            }
+            noticeRepository.save(notice);
+            updatedDtos.add(TaxNoticeDto.from(notice));
+        }
+
+        return new TaxPenaltyRunResult(effectiveDate, updatedDtos.size(), remindersPublished, updatedDtos);
+    }
+
+    /**
+     * Régularisation d'un avis (paiement reçu), levant le blocage commercial s'il n'existe plus d'impayé > 12 mois.
+     */
+    @Transactional
+    public TaxNoticeDto markNoticePaid(UUID noticeId, CallerIdentity caller) {
+        if (!caller.canManageTaxes() && !caller.roles().contains("REGISSEUR")) {
+            throw new TaxServiceException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                    "Seul le régisseur ou un service interne peut solder un avis.");
+        }
+        TaxNotice notice = noticeRepository.findById(noticeId)
+                .orElseThrow(() -> new TaxServiceException(HttpStatus.NOT_FOUND, "NOTICE_NOT_FOUND",
+                        "Avis d'imposition introuvable."));
+        if (notice.getStatus() == NoticeStatus.CANCELLED) {
+            throw new TaxServiceException(HttpStatus.CONFLICT, "NOTICE_CANCELLED",
+                    "Un avis annulé ne peut pas être régularisé.");
+        }
+        if (notice.getStatus() != NoticeStatus.PAID) {
+            notice.markPaid(OffsetDateTime.now(CASABLANCA));
+            noticeRepository.save(notice);
+        }
+        return TaxNoticeDto.from(notice);
+    }
+
+    @Transactional(readOnly = true)
+    public TaxpayerHistoryDto getTaxpayerHistory(String citizenId, LocalDate asOfDateOverride, CallerIdentity caller) {
+        caller.requireCanReadCitizen(citizenId);
+        TaxEligibilityDto eligibility = checkEligibility(citizenId, asOfDateOverride, caller);
+        List<TaxAssetDto> assets = assetRepository.findByCitizenIdOrderByCreatedAtDesc(citizenId)
+                .stream().map(TaxAssetDto::from).toList();
+        List<TaxNoticeDto> notices = noticeRepository.findByCitizenIdOrderByFiscalYearDescIssuedAtDesc(citizenId)
+                .stream().map(TaxNoticeDto::from).toList();
+        List<TaxpayerHistoryDto.ReminderSummary> reminders = reminderRepository.findByCitizenIdOrderBySentAtDesc(citizenId)
+                .stream().map(TaxpayerHistoryDto.ReminderSummary::from).toList();
+        return new TaxpayerHistoryDto(citizenId, eligibility, assets, notices, reminders);
     }
 }
 

@@ -9,8 +9,10 @@ import ma.municity.tax.dto.IssueNoticesRequest;
 import ma.municity.tax.dto.IssueNoticesResponse;
 import ma.municity.tax.dto.TaxAssetDto;
 import ma.municity.tax.dto.TaxNoticeDto;
+import ma.municity.tax.dto.TaxPenaltyRunResult;
 import ma.municity.tax.security.CallerIdentity;
 import ma.municity.tax.service.TaxService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,6 +75,25 @@ public class TaxController {
     @Operation(summary = "Consulter le détail d'un avis de taxe")
     public TaxNoticeDto getNotice(@PathVariable("id") UUID id, HttpServletRequest request) {
         return taxService.getNotice(id, CallerIdentity.fromRequest(request));
+    }
+
+    @PostMapping("/penalties/run")
+    @Operation(summary = "Calculer les majorations RM-04 (10 % + 0,5 %/mois) et émettre les relances")
+    public TaxPenaltyRunResult runPenalties(
+            @RequestParam(name = "asOfDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOfDate,
+            HttpServletRequest request) {
+        return taxService.applyPenaltiesAndReminders(
+                asOfDate,
+                request.getHeader("X-Correlation-ID"),
+                CallerIdentity.fromRequest(request)
+        );
+    }
+
+    @PostMapping("/notices/{id}/pay")
+    @Operation(summary = "Régulariser un avis (marqué PAID après encaissement)")
+    public TaxNoticeDto markPaid(@PathVariable("id") UUID id, HttpServletRequest request) {
+        return taxService.markNoticePaid(id, CallerIdentity.fromRequest(request));
     }
 }
 
