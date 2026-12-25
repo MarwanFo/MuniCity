@@ -48,13 +48,33 @@ def check_coverage(report):
     print(f"JaCoCo : {covered}/{covered + missed} lignes couvertes", flush=True)
 
 
+# Ces modules exécutent leurs scénarios réseau ou Spring avec Surefire.
+SUREFIRE_INTEGRATION = {
+    Path("gateway"): ("ma.municity.gateway.GatewayRoutingTest",
+                      "routesCoreAndPropagatesCorrelationAndAuthorization"),
+    Path("services/notification-service"): ("ma.municity.notification.EmailDispatchTest",
+                                            "smtpEmailSenderSpeaksValidSmtpToLocalServer"),
+    Path("services/registry-simulator"): ("ma.municity.registry.RegistrySimulatorTest",
+                                          "returnsKnownAndUnknownHouseholdsOverSoap"),
+    Path("services/tax-service"): ("ma.municity.tax.TaxServiceIntegrationTest",
+                                   "annualEmissionIsUniquePerAssetAndYearAndOtherHouseholdCannotReadIt"),
+}
+
+
 def check_integration(folder):
     reports = (folder / "target/failsafe-reports").glob("TEST-*.xml")
     for report in reports:
         root = ET.parse(report).getroot()
         if int(root.get("tests")) > int(root.get("skipped", "0")):
             return
-    raise ValueError(f"{folder} : aucun test d'intégration Failsafe exécuté")
+    if folder in SUREFIRE_INTEGRATION:
+        suite, method = SUREFIRE_INTEGRATION[folder]
+        report = folder / "target/surefire-reports" / f"TEST-{suite}.xml"
+        if report.is_file():
+            case = ET.parse(report).find(f"./testcase[@name='{method}']")
+            if case is not None and all(case.find(tag) is None for tag in ("skipped", "failure", "error")):
+                return
+    raise ValueError(f"{folder} : aucun test d'intégration validé")
 
 
 def verify(apps):

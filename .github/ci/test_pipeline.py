@@ -72,6 +72,20 @@ class PipelineTest(unittest.TestCase):
             else:
                 pipeline.check_coverage(report)
 
+    def test_notification_requires_live_smtp_scenario(self):
+        folder = Path("services/notification-service")
+        report = folder / "target/surefire-reports/TEST-ma.municity.notification.EmailDispatchTest.xml"
+        report.parent.mkdir(parents=True)
+        for result in ("<skipped/>", "<failure/>", "<error/>", ""):
+            report.write_text('<testsuite><testcase name="unit"/>'
+                              '<testcase name="smtpEmailSenderSpeaksValidSmtpToLocalServer">'
+                              f'{result}</testcase></testsuite>')
+            if result:
+                with self.assertRaises(ValueError):
+                    pipeline.check_integration(folder)
+            else:
+                pipeline.check_integration(folder)
+
     def test_missing_or_skipped_integration_tests(self):
         folder = Path(".")
         with self.assertRaises(ValueError):

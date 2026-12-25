@@ -30,7 +30,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -95,7 +97,7 @@ class EmailDispatchTest {
         assertTrue(email.subject().contains("ann-1"));
         assertTrue(email.body().contains("ann-1"));
         assertTrue(email.body().contains("rdv-17"));
-        assertTrue(email.body().contains("09:00"));
+        assertTrue(email.body().contains(bookingTimeInCasablanca()));
         assertTrue(email.body().contains("8 octobre 2026"));
 
         String cancelledJson = readExample("appointment-cancelled.json");
@@ -225,7 +227,14 @@ class EmailDispatchTest {
         assertTrue(wire.contains("RCPT TO:<citoyen@example.test>"));
         assertTrue(wire.contains("X-Correlation-ID: demo-001"));
         assertTrue(wire.contains("ann-1"));
-        assertTrue(wire.contains("09:00"));
+        assertTrue(wire.contains(bookingTimeInCasablanca()));
+    }
+
+    private static String bookingTimeInCasablanca() {
+        // L’exemple fixe un instant, le décalage local dépend des règles du fuseau.
+        return OffsetDateTime.parse("2026-10-08T09:00:00+01:00")
+                .atZoneSameInstant(ZoneId.of("Africa/Casablanca"))
+                .format(DateTimeFormatter.ofPattern("HH:mm"));
     }
 
     private static String readExample(String fileName) throws Exception {
