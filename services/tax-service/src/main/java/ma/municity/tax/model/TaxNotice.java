@@ -68,6 +68,12 @@ public class TaxNotice {
     @Column(name = "paid_at")
     private OffsetDateTime paidAt;
 
+    @Column(name = "last_reminder_months")
+    private Integer lastReminderMonths;
+
+    @Column(name = "last_reminder_sent_at")
+    private OffsetDateTime lastReminderSentAt;
+
     protected TaxNotice() {
     }
 
@@ -102,5 +108,26 @@ public class TaxNotice {
     public NoticeStatus getStatus() { return status; }
     public OffsetDateTime getIssuedAt() { return issuedAt; }
     public OffsetDateTime getPaidAt() { return paidAt; }
+    public Integer getLastReminderMonths() { return lastReminderMonths; }
+    public OffsetDateTime getLastReminderSentAt() { return lastReminderSentAt; }
+
+    public void applyOverduePenalty(BigDecimal penaltyMad, BigDecimal totalMad) {
+        if (this.status == NoticeStatus.PAID || this.status == NoticeStatus.CANCELLED) {
+            return;
+        }
+        this.status = NoticeStatus.OVERDUE;
+        this.penaltyAmountMad = penaltyMad;
+        this.totalAmountMad = totalMad;
+    }
+
+    public void markReminderSent(int monthsOverdue, OffsetDateTime sentAt) {
+        this.lastReminderMonths = monthsOverdue;
+        this.lastReminderSentAt = sentAt;
+    }
+
+    public void markPaid(OffsetDateTime paidAt) {
+        this.status = NoticeStatus.PAID;
+        this.paidAt = paidAt;
+    }
 }
 
