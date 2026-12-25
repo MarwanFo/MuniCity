@@ -73,6 +73,34 @@ class ParcoursIT {
     }
     @AfterAll void arret() { if (sessions!=null) sessions.close(); pg.stop(); }
 
+    @Test void synchronisationPersonnelleEtConservationEnCasDePanne() throws Exception {
+        var p=new PaiementsService();
+        p.em=em;
+        p.contexte=amal.contexte;
+        p.correlation=new Correlation();
+        p.client=mock(ClientPasserelle.class);
+        String id=lire("select id from citoyen where sub_keycloak='test-a'").toString();
+        var paye=Json.createObjectBuilder().add("paymentId","pay-sync").add("referenceId","avis-sync")
+                .add("citizenId",id).add("amount",200).add("currency","MAD").add("method","CARD_SIMULATED")
+                .add("status","PAID").add("receiptNumber","QUIT-42").add("paidAt","2026-12-25T12:00:00Z").build();
+        var tiers=Json.createObjectBuilder(paye).add("citizenId",UUID.randomUUID().toString()).build();
+        var rembourse=Json.createObjectBuilder(paye).add("status","REFUNDED").build();
+        var donnees=Json.createArrayBuilder().add(paye).build();
+        when(p.client.consulter(eq("payments?citizenId="+id),anyString()))
+                .thenReturn(donnees,donnees,Json.createArrayBuilder().add(tiers).build())
+                .thenThrow(new java.io.IOException())
+                .thenReturn(Json.createArrayBuilder().add(rembourse).build());
+        assertTrue(p.actualiser(IP));
+        assertTrue(p.actualiser(IP));
+        assertFalse(p.actualiser(IP));
+        assertFalse(p.actualiser(IP));
+        assertEquals(1L,lire("select count(*) from historique_paiement"));
+        assertEquals("QUIT-42",lire("select quittance from historique_paiement"));
+        assertTrue(p.actualiser(IP));
+        assertEquals("REFUNDED",lire("select statut from historique_paiement"));
+        assertNull(lire("select quittance from historique_paiement"));
+    }
+
     private void accord() {
         sql("update demande set statut='ACCORDEE'");
         sql("""

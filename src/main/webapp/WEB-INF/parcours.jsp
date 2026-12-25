@@ -10,6 +10,9 @@
     <h1><fmt:message key="${delivrance ? 'delivrance' : 'historique'}"/></h1>
     <p><fmt:message key="${delivrance ? 'guichet' : 'aide'}"/></p>
     <c:if test="${not delivrance}"><div id="notifications-citoyen"></div></c:if>
+    <c:if test="${paiementsIndisponibles}">
+        <p role="status"><fmt:message key="paiementsIndisponibles"/></p>
+    </c:if>
     <section>
         <c:if test="${empty lignes and empty dossiers}"><fmt:message key="vide"/></c:if>
         <c:forEach items="${dossiers}" var="d">

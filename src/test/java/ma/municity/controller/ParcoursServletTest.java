@@ -17,6 +17,7 @@ class ParcoursServletTest {
     final UUID id=UUID.randomUUID();
 
     ParcoursServletTest() {
+        servlet.paiements=mock(PaiementsService.class);
         servlet.service=mock(ParcoursService.class);
         when(req.getRequestDispatcher(anyString())).thenReturn(mock(RequestDispatcher.class));
         when(req.getRemoteAddr()).thenReturn("127.0.0.1");

@@ -25,6 +25,47 @@ public class PaiementsService {
     @Inject
     Correlation correlation;
 
+    @Inject
+    ClientPasserelle client;
+
+    // L'identité provient exclusivement de la session du portail.
+    @RolesAllowed("CITOYEN")
+    public boolean actualiser(String ip) {
+        var ids=em.createNativeQuery("select id from citoyen where sub_keycloak=?1")
+                .setParameter(1,contexte.getCallerPrincipal().getName()).getResultList();
+        if (ids.size()!=1) return false;
+        String citoyen=ids.getFirst().toString();
+        jakarta.json.JsonArray donnees;
+        try {
+            donnees=client.consulter("payments?citizenId="+citoyen,correlation.id()).asJsonArray();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (java.io.IOException | RuntimeException e) {
+            return false;
+        }
+        var connus=new java.util.HashMap<String,String>();
+        for (Object ligne : em.createNativeQuery(
+                "select paiement_id,statut from historique_paiement where citoyen_id=?1")
+                .setParameter(1,ids.getFirst()).getResultList()) {
+            Object[] valeurs=(Object[])ligne;
+            connus.put((String)valeurs[0],(String)valeurs[1]);
+        }
+        boolean complet=true;
+        for (var valeur : donnees) {
+            if (!(valeur instanceof JsonObject dto) || !citoyen.equals(dto.getString("citizenId",null)))
+                return false;
+            String id=dto.getString("paymentId","");
+            if (!id.matches("[a-zA-Z0-9_:-]{1,128}")) return false;
+            String statut=dto.getString("status","");
+            if (statut.equals(connus.get(id))) continue;
+            if ("REFUNDED".equals(statut))
+                dto=Json.createObjectBuilder(dto).addNull("receiptNumber").addNull("paidAt").build();
+            if (recevoir(id,dto,ip)!=204) complet=false;
+        }
+        return complet;
+    }
+
     private void tracer(String ref,String ip,String action,String resultat) {
         em.createNativeQuery("""
                 insert into journal_audit(acteur_sub,action,type_entite,reference_entite,ip,resultat,correlation_id)

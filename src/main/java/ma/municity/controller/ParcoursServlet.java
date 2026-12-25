@@ -15,6 +15,8 @@ import java.util.UUID;
 public class ParcoursServlet extends HttpServlet {
     @EJB
     ParcoursService service;
+    @EJB
+    ma.municity.service.PaiementsService paiements;
 
     private static UUID identifiant(String valeur) {
         if (valeur==null || valeur.length()!=36) return null;
@@ -88,7 +90,10 @@ public class ParcoursServlet extends HttpServlet {
                 req.setAttribute("delivrance",true);
                 req.setAttribute("dossiers",service.guichet(ip));
             }
-            case "/historique" -> req.setAttribute("lignes",service.historique(ip));
+            case "/historique" -> {
+                req.setAttribute("paiementsIndisponibles",!paiements.actualiser(ip));
+                req.setAttribute("lignes",service.historique(ip));
+            }
             default -> { res.sendError(404); return; }
         }
         req.getRequestDispatcher("/WEB-INF/parcours.jsp").forward(req,res);
