@@ -1,0 +1,77 @@
+# Overlay Compose pour la Gateway et Consul (B07).
+# Limite les ports exposés : seule la Gateway (8090) est publiée sur 127.0.0.1.
+# Usage avec B03 :
+#   docker compose -f docker-compose.yml -f infra/compose/docker-compose.gateway.yml up -d --build
+
+services:
+  consul:
+    image: hashicorp/consul:1.19
+    container_name: municity-consul
+    restart: unless-stopped
+    command: ["agent", "-server", "-bootstrap-expect=1", "-ui", "-client=0.0.0.0", "-data-dir=/consul/data"]
+    volumes:
+      - consul_data:/consul/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "consul info >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  consul-init:
+    image: alpine:3.20
+    container_name: municity-consul-init
+    depends_on:
+      consul:
+        condition: service_healthy
+    volumes:
+      - ../consul/gateway-config.yml:/config/gateway-config.yml:ro
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache curl >/dev/null && \
+        curl -fsS -X PUT --data-binary @/config/gateway-config.yml http://consul:8500/v1/kv/municity/gateway/data
+    networks:
+      - backend
+    restart: "no"
+
+  gateway:
+    build:
+      context: ../../gateway
+      dockerfile: Dockerfile
+    container_name: municity-gateway
+    restart: unless-stopped
+    environment:
+      GATEWAY_PORT: "8090"
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+      CONSUL_CONFIG_ENABLED: "true"
+      CORE_ROUTE_URI: ${CORE_ROUTE_URI:-http://core:8080}
+      TAX_ROUTE_URI: ${TAX_ROUTE_URI:-lb://tax-service}
+      PAYMENT_ROUTE_URI: ${PAYMENT_ROUTE_URI:-lb://payment-service}
+      NOTIFICATION_ROUTE_URI: ${NOTIFICATION_ROUTE_URI:-lb://notification-service}
+      NOTIFICATION_WS_URI: ${NOTIFICATION_WS_URI:-lb:ws://notification-service}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8090"
+    depends_on:
+      consul:
+        condition: service_healthy
+      consul-init:
+        condition: service_completed_successfully
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8090/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+volumes:
+  consul_data:
+
