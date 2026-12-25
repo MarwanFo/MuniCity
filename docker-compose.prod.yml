@@ -1,0 +1,286 @@
+# MuniCity — Déploiement production / recette sans compilation locale (B11, D-08)
+# Utilise uniquement des images GHCR versionnées (par défaut : 0.1.0).
+# Usage : docker compose --env-file .env -f docker-compose.prod.yml up -d
+
+services:
+  postgres-core:
+    image: postgres:16-alpine
+    container_name: municity-prod-postgres-core
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-municity}
+      POSTGRES_USER: ${POSTGRES_USER:-municity}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - prod_postgres_core_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-municity} -d ${POSTGRES_DB:-municity}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  postgres-notifications:
+    image: postgres:16-alpine
+    container_name: municity-prod-postgres-notifications
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NOTIFICATION_DB_NAME:-municity_notifications}
+      POSTGRES_USER: ${NOTIFICATION_DB_USER:-municity_notif}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set}
+    volumes:
+      - prod_postgres_notifications_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NOTIFICATION_DB_USER:-municity_notif} -d ${NOTIFICATION_DB_NAME:-municity_notifications}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  postgres-taxes:
+    image: postgres:16-alpine
+    container_name: municity-prod-postgres-taxes
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${TAX_DB_NAME:-municity_taxes}
+      POSTGRES_USER: ${TAX_DB_USER:-municity_tax}
+      POSTGRES_PASSWORD: ${TAX_DB_PASSWORD:?TAX_DB_PASSWORD must be set}
+    volumes:
+      - prod_postgres_taxes_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TAX_DB_USER:-municity_tax} -d ${TAX_DB_NAME:-municity_taxes}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  artemis-init:
+    image: alpine:3.20
+    container_name: municity-prod-artemis-init
+    command: ["chown", "-R", "1001:1001", "/data"]
+    volumes:
+      - prod_artemis_data:/data
+    restart: "no"
+
+  artemis:
+    image: apache/activemq-artemis:2.37.0-alpine
+    container_name: municity-prod-artemis
+    restart: unless-stopped
+    depends_on:
+      artemis-init:
+        condition: service_completed_successfully
+    environment:
+      ARTEMIS_USER: ${ARTEMIS_USER:-municity-broker}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set}
+      ANONYMOUS_LOGIN: "false"
+    volumes:
+      - prod_artemis_data:/var/lib/artemis-instance/data
+      - ./infra/artemis/etc-override:/var/lib/artemis-instance/etc-override:ro
+    networks:
+      - backend
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8161/console/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: municity-prod-mailhog
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILHOG_UI_PORT:-8025}:8025"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8025/api/v2/messages || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  consul:
+    image: hashicorp/consul:1.19
+    container_name: municity-prod-consul
+    restart: unless-stopped
+    command: ["agent", "-server", "-bootstrap-expect=1", "-client=0.0.0.0", "-data-dir=/consul/data"]
+    volumes:
+      - prod_consul_data:/consul/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "consul info >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0.5
+    container_name: municity-prod-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD must be set}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./infra/keycloak/realm-municity.json:/opt/keycloak/data/import/realm-municity.json:ro
+      - ./infra/keycloak/themes/municity:/opt/keycloak/themes/municity:ro
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  notification-service:
+    image: ghcr.io/${GHCR_OWNER:-marwanfo}/municity-notification-service:${MUNICITY_VERSION:-0.1.0}
+    container_name: municity-prod-notification-service
+    restart: unless-stopped
+    environment:
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres-notifications:5432/${NOTIFICATION_DB_NAME:-municity_notifications}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-municity_notif}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set}
+      ARTEMIS_HOST: artemis
+      ARTEMIS_PORT: "61616"
+      ARTEMIS_USER: ${ARTEMIS_USER:-municity-broker}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set}
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+    depends_on:
+      postgres-notifications:
+        condition: service_healthy
+      artemis:
+        condition: service_healthy
+      mailhog:
+        condition: service_healthy
+    networks:
+      - backend
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1:9990/health/ready | grep -q 'notification-db'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  tax-service:
+    image: ghcr.io/${GHCR_OWNER:-marwanfo}/municity-tax-service:${MUNICITY_VERSION:-0.1.0}
+    container_name: municity-prod-tax-service
+    restart: unless-stopped
+    environment:
+      TAX_SERVICE_PORT: "8091"
+      TAX_DB_URL: jdbc:postgresql://postgres-taxes:5432/${TAX_DB_NAME:-municity_taxes}
+      TAX_DB_USER: ${TAX_DB_USER:-municity_tax}
+      TAX_DB_PASSWORD: ${TAX_DB_PASSWORD:?TAX_DB_PASSWORD must be set}
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+    depends_on:
+      postgres-taxes:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+    networks:
+      - backend
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8091/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  core:
+    image: ghcr.io/${GHCR_OWNER:-marwanfo}/municity-core:${MUNICITY_VERSION:-0.1.0}
+    container_name: municity-prod-core
+    restart: unless-stopped
+    environment:
+      MUNICITY_DB_URL: jdbc:postgresql://postgres-core:5432/${POSTGRES_DB:-municity}
+      MUNICITY_DB_USER: ${POSTGRES_USER:-municity}
+      MUNICITY_DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      MUNICITY_JMS_URL: tcp://artemis:61616
+      MUNICITY_JMS_USER: ${ARTEMIS_USER:-municity-broker}
+      MUNICITY_JMS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set}
+    depends_on:
+      postgres-core:
+        condition: service_healthy
+      artemis:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    networks:
+      - backend
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1:9990/health/ready | grep -q 'municity-db'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  gateway:
+    image: ghcr.io/${GHCR_OWNER:-marwanfo}/municity-gateway:${MUNICITY_VERSION:-0.1.0}
+    container_name: municity-prod-gateway
+    restart: unless-stopped
+    environment:
+      GATEWAY_PORT: "8090"
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/municity/protocol/openid-connect/certs
+      KEYCLOAK_ISSUER_URI: http://127.0.0.1:${KEYCLOAK_PORT:-8180}/realms/municity
+      CORE_ROUTE_URI: http://core:8080
+      TAX_ROUTE_URI: lb://tax-service
+      PAYMENT_ROUTE_URI: lb://payment-service
+      NOTIFICATION_ROUTE_URI: lb://notification-service
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8090"
+    depends_on:
+      consul:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+      tax-service:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8090/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+  data:
+    driver: bridge
+
+volumes:
+  prod_postgres_core_data:
+  prod_postgres_notifications_data:
+  prod_postgres_taxes_data:
+  prod_artemis_data:
+  prod_consul_data:
+
