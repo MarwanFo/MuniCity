@@ -1,6 +1,6 @@
 package ma.municity.payment;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import ma.municity.payment.dto.CalculateExemptionRequest;
 import ma.municity.payment.dto.FeeAssessmentDto;
 import ma.municity.payment.model.FeeAssessment.AssessmentStatus;
@@ -13,7 +13,7 @@ import ma.municity.payment.soap.NationalRegistrySoapClient;
 import ma.municity.payment.soap.RegistryUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -33,6 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -104,7 +105,7 @@ class RM03Test {
         soapClient.available.set(true);
 
         // 1. First request in 2026: base 1200.00 * 50% = 600.00 exemption (400.00 remaining)
-        mockMvc.perform(post("/api/v1/payments/exemptions/calculate")
+        mockMvc.perform(post("/api/v1/payments/exemptions/calculate").header("X-Auth-Roles", "SERVICE_INTERNE")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -120,8 +121,13 @@ class RM03Test {
                 .andExpect(jsonPath("$.exemptionAppliedMad").value(600.0))
                 .andExpect(jsonPath("$.netAmountMad").value(600.0));
 
+        mockMvc.perform(get("/api/v1/payments/exemptions/rm03-2026-1")
+                        .header("X-Auth-Roles", "CITOYEN")
+                        .header("X-Auth-Citizen-Id", "cit-43"))
+                .andExpect(status().isForbidden());
+
         // 2. Second request in 2026: raw 600.00 capped to remaining 400.00
-        mockMvc.perform(post("/api/v1/payments/exemptions/calculate")
+        mockMvc.perform(post("/api/v1/payments/exemptions/calculate").header("X-Auth-Roles", "SERVICE_INTERNE")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -137,7 +143,7 @@ class RM03Test {
                 .andExpect(jsonPath("$.netAmountMad").value(800.0));
 
         // 3. Year change (2027) resets annual cap to 1000.00 MAD
-        mockMvc.perform(post("/api/v1/payments/exemptions/calculate")
+        mockMvc.perform(post("/api/v1/payments/exemptions/calculate").header("X-Auth-Roles", "SERVICE_INTERNE")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -153,7 +159,7 @@ class RM03Test {
 
         // 4. SOAP outage → 202 Accepted + EN_ATTENTE_REGISTRE_NATIONAL
         soapClient.available.set(false);
-        mockMvc.perform(post("/api/v1/payments/exemptions/calculate")
+        mockMvc.perform(post("/api/v1/payments/exemptions/calculate").header("X-Auth-Roles", "SERVICE_INTERNE")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

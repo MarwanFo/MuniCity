@@ -12,7 +12,8 @@
 
 ## 3. Notification fiable `TaxPaid` (`payment_outbox_event`)
 
-- Chaque encaissement enregistre un événement `TaxPaid` (`eventId` unique) dans `payment_outbox_event` dans la même transaction.
+- Chaque encaissement d'avis fiscal enregistre un événement `TaxPaid` avec l'UUID de l'avis dans la même transaction. Les frais de dossier sans avis ne produisent aucun règlement fiscal.
+- Le service appelle `POST /api/v1/taxes/notices/{id}/pay` sur le réseau interne et vérifie l'identifiant et le statut `PAID` avant de marquer l'événement comme envoyé. Un échec est réessayé dans la limite de cinq tentatives.
 - `PaymentOutboxService.dispatchPending()` suit `attempts` et `last_error`, passe à `SENT` après publication et reste idempotent en cas de rejeu.
 
 ## 4. Vérification (`RefundAndReconciliationTest`)

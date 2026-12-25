@@ -31,6 +31,11 @@ public record CallerIdentity(String sub, String citizenId, Set<String> roles) {
         );
     }
 
+    public boolean canReadPaymentsOf(String owner) {
+        return isRegisseurOrStaff() || (roles.contains("CITOYEN") && owner != null
+                && !owner.isBlank() && owner.equals(citizenId));
+    }
+
     public boolean isRegisseurOrStaff() {
         return roles.contains("REGISSEUR") || roles.contains("ADMIN") || roles.contains("SERVICE_INTERNE");
     }

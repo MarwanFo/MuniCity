@@ -1,6 +1,6 @@
 package ma.municity.payment.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import ma.municity.payment.model.FeeAssessment;
 import ma.municity.payment.model.FeeAssessment.AssessmentStatus;
 import ma.municity.payment.repository.FeeAssessmentRepository;
@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import java.math.BigDecimal;
+import java.util.UUID;
 import java.util.Optional;
 
 /**
@@ -33,7 +33,7 @@ public class OwnerApiDueAmountClient implements DueAmountClient {
     }
 
     @Override
-    public Optional<BigDecimal> resolveAmountDueMad(String referenceId, String citizenId) {
+    public Optional<Due> resolve(String referenceId, String citizenId) {
         Optional<FeeAssessment> local = assessmentRepository.findByReferenceId(referenceId);
         if (local.isPresent()) {
             FeeAssessment fa = local.get();
@@ -45,7 +45,7 @@ public class OwnerApiDueAmountClient implements DueAmountClient {
                 throw new PaymentServiceException(HttpStatus.CONFLICT, "PENDING_REGISTRY",
                         "Exonération en attente du Registre national.");
             }
-            return Optional.of(fa.getNetAmountMad());
+            return Optional.of(new Due(referenceId, fa.getNetAmountMad(), null));
         }
 
         try {
@@ -57,13 +57,24 @@ public class OwnerApiDueAmountClient implements DueAmountClient {
                     .body(JsonNode.class);
             if (notices != null && notices.isArray()) {
                 for (JsonNode n : notices) {
-                    if (referenceId.equals(n.path("reference").asText())
-                            || referenceId.equals(n.path("id").asText())) {
-                        return Optional.of(n.path("totalAmountMad").decimalValue());
+                    if (referenceId.equals(n.path("reference").asString())
+                            || referenceId.equals(n.path("id").asString())) {
+                        if (!citizenId.equals(n.path("citizenId").asString())) {
+                            return Optional.empty();
+                        }
+                        String status = n.path("status").asString();
+                        if (!"TO_PAY".equals(status) && !"OVERDUE".equals(status)) {
+                            throw new PaymentServiceException(HttpStatus.CONFLICT, "NOTICE_NOT_PAYABLE",
+                                    "Cet avis ne peut plus être réglé.");
+                        }
+                        return Optional.of(new Due(n.required("reference").asString(),
+                                n.required("totalAmountMad").decimalValue(), UUID.fromString(n.required("id").asString())));
                     }
                 }
             }
             return Optional.empty();
+        } catch (PaymentServiceException ex) {
+            throw ex;
         } catch (Exception ex) {
             throw new PaymentServiceException(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
                     "Service propriétaire indisponible pour vérifier le montant dû.");

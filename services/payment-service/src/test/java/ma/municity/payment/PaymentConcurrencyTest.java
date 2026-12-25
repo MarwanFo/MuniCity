@@ -1,13 +1,13 @@
 package ma.municity.payment;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import ma.municity.payment.model.PaymentTransaction;
 import ma.municity.payment.repository.PaymentTransactionRepository;
 import ma.municity.payment.service.DueAmountClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -63,10 +63,10 @@ class PaymentConcurrencyTest {
         DueAmountClient stubDueAmountClient() {
             return (ref, citizenId) -> {
                 if ("avis-2026-0042".equals(ref)) {
-                    return Optional.of(new BigDecimal("250.00"));
+                    return Optional.of(new DueAmountClient.Due(ref, new BigDecimal("250.00"), java.util.UUID.randomUUID()));
                 }
                 if ("avis-2026-0099".equals(ref)) {
-                    return Optional.of(new BigDecimal("400.00"));
+                    return Optional.of(new DueAmountClient.Due(ref, new BigDecimal("400.00"), java.util.UUID.randomUUID()));
                 }
                 return Optional.empty();
             };
@@ -115,16 +115,16 @@ class PaymentConcurrencyTest {
 
         JsonNode j1 = objectMapper.readTree(r1.getResponse().getContentAsString());
         JsonNode j2 = objectMapper.readTree(r2.getResponse().getContentAsString());
-        assertEquals(j1.get("paymentId").asText(), j2.get("paymentId").asText());
-        assertEquals(j1.get("receiptNumber").asText(), j2.get("receiptNumber").asText());
+        assertEquals(j1.get("paymentId").asString(), j2.get("paymentId").asString());
+        assertEquals(j1.get("receiptNumber").asString(), j2.get("receiptNumber").asString());
         assertEquals(250.0, j1.get("amount").asDouble());
-        assertEquals("PAID", j1.get("status").asText());
+        assertEquals("PAID", j1.get("status").asString());
 
         List<PaymentTransaction> stored = paymentRepository.findByCitizenIdOrderByCreatedAtDesc("cit-42");
         assertEquals(1, stored.size());
 
         // PDF receipt generated and starts with %PDF-
-        String paymentId = j1.get("paymentId").asText();
+        String paymentId = j1.get("paymentId").asString();
         byte[] pdfBytes = mockMvc.perform(get("/api/v1/payments/" + paymentId + "/receipt.pdf")
                         .header("X-Auth-Sub", "sub-cit-42")
                         .header("X-Auth-Citizen-Id", "cit-42")
@@ -156,7 +156,33 @@ class PaymentConcurrencyTest {
     }
 
     @Test
+    void filtersPortalHistoryAndRejectsAnotherCitizensRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/payments").param("citizenId", "cit-42")
+                        .header("X-Auth-Roles", "CITOYEN")
+                        .header("X-Auth-Citizen-Id", "cit-99"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/payments")
+                        .header("X-Auth-Roles", "INSTRUCTEUR")
+                        .header("X-Auth-Citizen-Id", "cit-42"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/payments").param("citizenId", "without-payments")
+                        .header("X-Auth-Roles", "SERVICE_INTERNE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
     void enforcesPermissionsMissingKeyAndServesDesignSystemUi() throws Exception {
+        mockMvc.perform(post("/api/v1/payments")
+                        .header("X-Auth-Roles", "REGISSEUR")
+                        .header("Idempotency-Key", "a".repeat(129))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"referenceId":"avis-2026-0099","citizenId":"cit-99","method":"CASH","currency":"MAD"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+
         // Missing Idempotency-Key → 400 VALIDATION_ERROR
         mockMvc.perform(post("/api/v1/payments")
                         .header("X-Auth-Sub", "sub-regisseur")

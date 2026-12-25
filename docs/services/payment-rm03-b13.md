@@ -2,6 +2,8 @@
 
 Ce module implémente le calcul d’exonération RM-03 dans `services/payment-service`, avec plafond annuel par foyer, verrouillage transactionnel, circuit breaker Resilience4j et recalcul planifié.
 
+Le calcul et la relance manuelle sont réservés aux rôles `REGISSEUR`, `ADMIN` et `SERVICE_INTERNE`, car le calcul fournit le montant de base et le foyer. Le citoyen peut consulter sa propre exonération et régler le montant calculé.
+
 ## 1. Barème provisoire (données de test)
 
 - `SOCIAL_AID` : `50 %`

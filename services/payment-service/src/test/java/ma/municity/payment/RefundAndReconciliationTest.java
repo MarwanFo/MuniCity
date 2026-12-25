@@ -1,7 +1,7 @@
 package ma.municity.payment;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import ma.municity.payment.model.PaymentOutboxEvent;
 import ma.municity.payment.model.PaymentOutboxEvent.OutboxStatus;
 import ma.municity.payment.repository.PaymentOutboxRepository;
@@ -10,7 +10,7 @@ import ma.municity.payment.service.PaymentOutboxService;
 import ma.municity.payment.service.TaxPaidNotifier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -70,8 +70,8 @@ class RefundAndReconciliationTest {
         @Primary
         DueAmountClient dueAmountClient() {
             return (ref, cit) -> {
-                if ("avis-b15-1".equals(ref)) return Optional.of(new BigDecimal("250.00"));
-                if ("avis-b15-2".equals(ref)) return Optional.of(new BigDecimal("400.00"));
+                if ("avis-b15-1".equals(ref)) return Optional.of(new DueAmountClient.Due(ref, new BigDecimal("250.00"), java.util.UUID.randomUUID()));
+                if ("avis-b15-2".equals(ref)) return Optional.of(new DueAmountClient.Due(ref, new BigDecimal("400.00"), java.util.UUID.randomUUID()));
                 return Optional.empty();
             };
         }
@@ -111,7 +111,7 @@ class RefundAndReconciliationTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        String p1Id = objectMapper.readTree(p1Res.getResponse().getContentAsString()).get("paymentId").asText();
+        String p1Id = objectMapper.readTree(p1Res.getResponse().getContentAsString()).get("paymentId").asString();
 
         mockMvc.perform(post("/api/v1/payments")
                         .header("Idempotency-Key", "idem-b15-p2")
@@ -132,6 +132,14 @@ class RefundAndReconciliationTest {
                         .content("{\"amountMad\":100.00,\"reason\":\"Trop perçu\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.amountMad").value(100.0));
+
+        mockMvc.perform(post("/api/v1/payments/" + p1Id + "/refund")
+                        .header("Idempotency-Key", "idem-ref-1")
+                        .header("X-Auth-Roles", "REGISSEUR")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amountMad\":50.00,\"reason\":\"Trop perçu\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("IDEMPOTENCY_CONFLICT"));
 
         // 3. Refund 200.00 exceeds remaining 150.00 → 409 REFUND_EXCEEDS_PAID
         mockMvc.perform(post("/api/v1/payments/" + p1Id + "/refund")

@@ -1,5 +1,6 @@
 package ma.municity.payment.service;
 
+import tools.jackson.databind.node.JsonNodeFactory;
 import ma.municity.payment.model.PaymentOutboxEvent;
 import ma.municity.payment.model.PaymentOutboxEvent.OutboxStatus;
 import ma.municity.payment.model.PaymentTransaction;
@@ -27,11 +28,15 @@ public class PaymentOutboxService {
         this.notifier = notifier;
     }
 
-    public void recordTaxPaid(PaymentTransaction tx) {
+    public void recordTaxPaid(PaymentTransaction tx, UUID noticeId) {
         OffsetDateTime now = OffsetDateTime.now(CASABLANCA);
-        String payload = String.format(
-                "{\"type\":\"TaxPaid\",\"paymentId\":\"%s\",\"referenceId\":\"%s\",\"citizenId\":\"%s\",\"amountMad\":%s}",
-                tx.getPaymentId(), tx.getReferenceId(), tx.getCitizenId(), tx.getAmountMad().toPlainString());
+        String payload = JsonNodeFactory.instance.objectNode()
+                .put("type", "TaxPaid")
+                .put("paymentId", tx.getPaymentId())
+                .put("noticeId", noticeId.toString())
+                .put("referenceId", tx.getReferenceId())
+                .put("citizenId", tx.getCitizenId())
+                .put("amountMad", tx.getAmountMad()).toString();
         outboxRepository.save(new PaymentOutboxEvent(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -54,7 +59,8 @@ public class PaymentOutboxService {
                 ev.markSent(now);
                 sent++;
             } catch (RuntimeException ex) {
-                ev.recordFailure(ex.getMessage(), MAX_ATTEMPTS);
+                // Ne pas persister le corps de la réponse fiscale dans la file.
+                ev.recordFailure(ex.getClass().getSimpleName(), MAX_ATTEMPTS);
             }
             outboxRepository.save(ev);
         }

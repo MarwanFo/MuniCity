@@ -49,8 +49,9 @@ public class PaymentController {
     }
 
     @GetMapping
-    public List<PaymentDto> listPayments(HttpServletRequest request) {
-        return paymentService.listPayments(CallerIdentity.fromRequest(request));
+    public List<PaymentDto> listPayments(HttpServletRequest request,
+            @RequestParam(name = "citizenId", required = false) String citizenId) {
+        return paymentService.listPayments(CallerIdentity.fromRequest(request), citizenId);
     }
 
     @GetMapping("/{id}")
