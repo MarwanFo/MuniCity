@@ -80,5 +80,33 @@ public class NotificationJob {
     public String getLastError() { return lastError; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
+
+    public boolean isSent() {
+        return "SENT".equals(this.status);
+    }
+
+    public int nextAttemptNumber() {
+        return this.attempts + 1;
+    }
+
+    public void markSent(OffsetDateTime now) {
+        this.attempts += 1;
+        this.status = "SENT";
+        this.lastError = null;
+        this.updatedAt = now;
+    }
+
+    public void recordFailure(String errorSummary, int maxAttempts, OffsetDateTime now) {
+        this.attempts += 1;
+        this.status = this.attempts >= maxAttempts ? "FAILED" : "PENDING";
+        if (errorSummary == null) {
+            this.lastError = null;
+        } else {
+            this.lastError = errorSummary.length() > 500
+                    ? errorSummary.substring(0, 500)
+                    : errorSummary;
+        }
+        this.updatedAt = now;
+    }
 }
 
