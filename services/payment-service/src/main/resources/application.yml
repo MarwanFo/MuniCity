@@ -1,0 +1,63 @@
+server:
+  port: ${PAYMENT_SERVICE_PORT:8092}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${PAYMENT_DB_URL:jdbc:postgresql://postgres-payments:5432/municity_payments}
+    username: ${PAYMENT_DB_USER:municity_pay}
+    password: ${PAYMENT_DB_PASSWORD:change-me}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  cloud:
+    consul:
+      enabled: ${CONSUL_ENABLED:true}
+      host: ${CONSUL_HOST:consul}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:true}
+        register: ${CONSUL_ENABLED:true}
+        prefer-ip-address: true
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        instance-id: ${spring.application.name}-${random.value}
+
+municity:
+  registry:
+    wsdl-url: ${REGISTRY_WSDL_URL:http://registry-simulator:8095/ws/registry?wsdl}
+    connect-timeout-ms: ${REGISTRY_CONNECT_TIMEOUT_MS:2000}
+    receive-timeout-ms: ${REGISTRY_RECEIVE_TIMEOUT_MS:2000}
+  exemption:
+    annual-household-cap-mad: ${EXEMPTION_ANNUAL_CAP_MAD:1000.00}
+    recalculate-fixed-delay-ms: ${EXEMPTION_RECALC_DELAY_MS:30000}
+    max-recalculate-attempts: 5
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      nationalRegistry:
+        slidingWindowSize: 4
+        minimumNumberOfCalls: 2
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 2
+  retry:
+    instances:
+      nationalRegistry:
+        maxAttempts: 2
+        waitDuration: 200ms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
