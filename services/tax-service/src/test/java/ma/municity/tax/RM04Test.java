@@ -1,11 +1,11 @@
 package ma.municity.tax;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import ma.municity.tax.model.TaxNotice;
 import ma.municity.tax.service.TaxEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -86,7 +86,7 @@ class RM04Test {
                                 """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        String assetId = objectMapper.readTree(assetRes).get("id").asText();
+        String assetId = objectMapper.readTree(assetRes).get("id").asString();
 
         MvcResult issueRes = mockMvc.perform(post("/api/v1/taxes/notices/issue")
                         .header("X-Auth-Sub", "sub-admin")
@@ -98,7 +98,7 @@ class RM04Test {
                 .andExpect(jsonPath("$.notices[0].totalAmountMad").value(1000.0))
                 .andReturn();
         String noticeId = objectMapper.readTree(issueRes.getResponse().getContentAsString())
-                .get("notices").get(0).get("id").asText();
+                .get("notices").get(0).get("id").asString();
 
         // 1. On due date (2025-06-30): 0 penalty, eligible = true
         mockMvc.perform(post("/api/v1/taxes/penalties/run?asOfDate=2025-06-30")

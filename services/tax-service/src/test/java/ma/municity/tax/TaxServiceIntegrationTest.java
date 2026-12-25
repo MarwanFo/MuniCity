@@ -1,10 +1,10 @@
 package ma.municity.tax;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -39,6 +39,17 @@ class TaxServiceIntegrationTest {
     }
 
     @Test
+    void servesTaxApiDocumentation() throws Exception {
+        mockMvc.perform(get("/api/v1/taxes/openapi"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/taxes/notices'].get").exists());
+        mockMvc.perform(get("/api/v1/taxes/swagger-ui.html"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentTypeCompatibleWith(MediaType.TEXT_HTML));
+    }
+
+    @Test
     void annualEmissionIsUniquePerAssetAndYearAndOtherHouseholdCannotReadIt() throws Exception {
         // 1. Admin creates a commercial activity asset for cit-42 / foy-42
         String assetPayload = """
@@ -61,7 +72,7 @@ class TaxServiceIntegrationTest {
                 .andReturn();
 
         JsonNode assetJson = objectMapper.readTree(assetRes.getResponse().getContentAsString());
-        String assetId = assetJson.get("id").asText();
+        String assetId = assetJson.get("id").asString();
 
         // 2. First annual emission for 2026 → 1 created (250.00 MAD)
         String issueBody = "{\"fiscalYear\":2026,\"assetId\":\"" + assetId + "\"}";
@@ -77,7 +88,7 @@ class TaxServiceIntegrationTest {
                 .andReturn();
 
         String noticeId = objectMapper.readTree(firstIssue.getResponse().getContentAsString())
-                .get("notices").get(0).get("id").asText();
+                .get("notices").get(0).get("id").asString();
 
         // 3. Second emission for the SAME asset and year → 0 created, 1 existing (same notice ID)
         MvcResult secondIssue = mockMvc.perform(post("/api/v1/taxes/notices/issue")
@@ -91,7 +102,7 @@ class TaxServiceIntegrationTest {
                 .andReturn();
 
         String secondNoticeId = objectMapper.readTree(secondIssue.getResponse().getContentAsString())
-                .get("notices").get(0).get("id").asText();
+                .get("notices").get(0).get("id").asString();
         assertEquals(noticeId, secondNoticeId);
 
         // 4. Owner citizen (cit-42) can read their notice

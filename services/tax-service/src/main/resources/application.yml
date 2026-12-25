@@ -31,8 +31,6 @@ spring:
 springdoc:
   api-docs:
     path: /api/v1/taxes/openapi
-  swagger-ui:
-    path: /api/v1/taxes/swagger-ui.html
 
 management:
   endpoints:
