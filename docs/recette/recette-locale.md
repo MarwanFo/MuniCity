@@ -28,7 +28,7 @@ Les six builds Maven `clean verify` ont réussi. Les derniers rapports Surefire 
 
 La gateway, les taxes et les paiements utilisent Spring Boot 4.2.1 et Spring Cloud 2026.0.1. La documentation fiscale conserve son URL et affiche les opérations OpenAPI en lecture seule. Pour exécuter les requêtes, importer la spécification dans Postman. Le changement retire le paquet Swagger UI qui embarquait une version vulnérable de DOMPurify ([avis GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j)).
 
-Les scénarios métier ci-dessus précèdent la mise à jour des dépendances et des images. Les tests Maven et les scans ont été rejoués sur les modules modifiés. Le démarrage de la pile complète et les parcours navigateur restent à rejouer avec les images finales.
+Le démarrage complet a été vérifié sur les images finales du commit `9206c0e` avec les volumes de recette existants. Les 17 services persistants étaient sains et les tâches init et seed ont terminé avec le code 0. Le portail a permis de déposer, instruire, signer et délivrer un nouveau dossier. Le citoyen a téléchargé le document MC-2026-3 et le QR a permis de vérifier son numéro sur la page publique. Le second citoyen a reçu 403 pour ce PDF. L’historique de paiements s’est actualisé pour les deux comptes. Chrome et Edge ont ensuite soumis la dernière place d’un même créneau et obtenu respectivement 303 et 409. La pile a été arrêtée à la fin de la recette.
 
 ## Rejouer les parcours
 
