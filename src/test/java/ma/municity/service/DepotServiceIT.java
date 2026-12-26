@@ -49,13 +49,13 @@ class DepotServiceIT {
     }
 
     @BeforeEach
-    void preparer() throws Exception {
+    void preparer(@TempDir Path transit) throws Exception {
         vue = executer(1, s -> {
             var choix = s.demarches().getFirst();
             return new Vue(UUID.randomUUID(), 6, 6, List.of(), List.of(), choix, s.annexes().getFirst(),
                     s.demandeur(), "Extrait pour l’école", s.types(choix.id()), List.of(), null);
         });
-        document = JustificatifEnAttente.recevoir(vue.types().getFirst(), null, "acte.png", "image/png",
+        document = JustificatifEnAttente.recevoir(new StockagePieces(transit), vue.types().getFirst(), null, "acte.png", "image/png",
                 new ByteArrayInputStream(FormatPieceTest.image("png")));
     }
 

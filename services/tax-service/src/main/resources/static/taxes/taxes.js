@@ -133,7 +133,7 @@
       link.textContent = t('notices.refresh');
       link.addEventListener('click', (e) => {
         e.preventDefault();
-        loadData();
+        return loadData();
       });
       empty.append(title, desc, link);
       container.appendChild(empty);
@@ -254,7 +254,7 @@
   document.getElementById('lang-toggle').addEventListener('click', () => {
     lang = lang === 'fr' ? 'en' : 'fr';
     applyI18n();
-    loadData();
+    return loadData();
   });
 
   document.getElementById('close-detail').addEventListener('click', () => {
@@ -290,12 +290,12 @@
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          citizenId: form.citizenId.value.trim(),
-          householdId: form.householdId.value.trim(),
-          assetType: form.assetType.value,
-          label: form.label.value.trim(),
-          taxBaseMad: Number(form.taxBaseMad.value),
-          ratePercent: Number(form.ratePercent.value),
+          citizenId: form.elements.namedItem('citizenId').value.trim(),
+          householdId: form.elements.namedItem('householdId').value.trim(),
+          assetType: form.elements.namedItem('assetType').value,
+          label: form.elements.namedItem('label').value.trim(),
+          taxBaseMad: Number(form.elements.namedItem('taxBaseMad').value),
+          ratePercent: Number(form.elements.namedItem('ratePercent').value),
         }),
       });
       if (!res.ok) {
@@ -343,6 +343,6 @@
   });
 
   applyI18n();
-  loadData();
+  void loadData();
 })();
 

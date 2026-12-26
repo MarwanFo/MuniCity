@@ -17,6 +17,8 @@ import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,7 +29,26 @@ public class ParcoursService {
     public record Ligne(String date,String categorie,String reference,String detail,String etat,
                         BigDecimal montant,String quittance,UUID document) {}
     public record Dossier(String numero,String libelle,UUID document) {}
-    public record Fichier(String numero,byte[] contenu) {}
+    public record Fichier(String numero,byte[] contenu) {
+        public Fichier {
+            contenu = contenu.clone();
+        }
+
+        @Override public byte[] contenu() { return contenu.clone(); }
+
+        @Override public boolean equals(Object objet) {
+            return objet instanceof Fichier autre && Objects.equals(numero, autre.numero)
+                    && Arrays.equals(contenu, autre.contenu);
+        }
+
+        @Override public int hashCode() {
+            return 31 * Objects.hash(numero) + Arrays.hashCode(contenu);
+        }
+
+        @Override public String toString() {
+            return "Fichier[" + numero + ", " + contenu.length + " octets]";
+        }
+    }
     public record Verification(String numero,String date) {}
 
     @PersistenceContext(unitName="municity")

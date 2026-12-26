@@ -12,14 +12,14 @@ import java.util.logging.Logger;
 
 // Seul le serveur connaît le nom temporaire. Aucun octet n'est conservé dans la session.
 record JustificatifEnAttente(Piece piece, String fichier) implements Serializable {
-    static JustificatifEnAttente recevoir(Type type, LocalDate expiration, String nom, String mime,
+    static JustificatifEnAttente recevoir(StockagePieces stockage, Type type, LocalDate expiration, String nom, String mime,
                                           InputStream flux) {
         Path chemin = null;
         try {
             byte[] contenu = flux.readNBytes(StockagePieces.MAX + 1);
             if (contenu.length > StockagePieces.MAX) throw new DepotRefuse(413, "taille");
             FormatPiece format = FormatPiece.verifier(nom, mime, contenu);
-            chemin = Files.createTempFile("municity-depot-", ".tmp");
+            chemin = stockage.creerFichierPrive(java.util.UUID.randomUUID());
             Files.write(chemin, contenu, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
             return new JustificatifEnAttente(new Piece(type, format.extension, contenu.length, expiration),
                     chemin.toString());

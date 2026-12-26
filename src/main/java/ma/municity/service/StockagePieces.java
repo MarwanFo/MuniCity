@@ -41,14 +41,18 @@ public class StockagePieces {
         return dossier.resolve(cle.toString());
     }
 
+    Path creerFichierPrive(UUID cle) throws IOException {
+        Path chemin = fichier(cle);
+        return Files.getFileStore(chemin.getParent()).supportsFileAttributeView("posix")
+                ? Files.createFile(chemin, PosixFilePermissions.asFileAttribute(
+                        PosixFilePermissions.fromString("rw-------")))
+                : Files.createFile(chemin);
+    }
+
     UUID enregistrer(byte[] contenu) {
         UUID cle = UUID.randomUUID();
         try {
-            Path chemin = fichier(cle);
-            Path cible = Files.getFileStore(chemin.getParent()).supportsFileAttributeView("posix")
-                    ? Files.createFile(chemin, PosixFilePermissions.asFileAttribute(
-                            PosixFilePermissions.fromString("rw-------")))
-                    : Files.createFile(chemin);
+            Path cible = creerFichierPrive(cle);
             try {
                 transactions.registerInterposedSynchronization(new Synchronization() {
                     @Override public void beforeCompletion() {}

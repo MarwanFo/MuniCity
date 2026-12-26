@@ -37,6 +37,12 @@ jobs:
         id: verify
         run: python3 .github/ci/pipeline.py verify
 
+      - name: Tester les interfaces et produire la couverture JavaScript
+        run: |
+          npm ci --prefix .github/ci/ui --ignore-scripts --no-audit --no-fund
+          node --experimental-test-coverage --test-coverage-include='services/**/src/main/**/*.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=target/ci/ui.lcov --test .github/ci/ui/interfaces.test.cjs
+          grep -q '^SF:services/' target/ci/ui.lcov
+
       - name: Vérifier la configuration SonarCloud
         id: config
         env:

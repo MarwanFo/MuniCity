@@ -27,6 +27,8 @@ public class ParcoursDepot implements Serializable {
 
     @EJB
     DepotService service;
+    @jakarta.inject.Inject
+    StockagePieces stockage;
     @Resource
     SessionContext contexte;
 
@@ -123,7 +125,7 @@ public class ParcoursDepot implements Serializable {
         if (expiration != null && (expiration.isBefore(LocalDate.now(ZONE)) || expiration.getYear() > 9999)) {
             throw new DepotRefuse(400, "expiree");
         }
-        var nouveau = JustificatifEnAttente.recevoir(demande, expiration, nom, mime, flux);
+        var nouveau = JustificatifEnAttente.recevoir(stockage, demande, expiration, nom, mime, flux);
         var ancien = pieces.put(type, nouveau);
         if (ancien != null) ancien.effacer();
         version++;

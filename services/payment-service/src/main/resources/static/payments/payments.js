@@ -155,7 +155,7 @@
   document.getElementById('lang-toggle').addEventListener('click', () => {
     lang = lang === 'fr' ? 'en' : 'fr';
     applyI18n();
-    loadPayments();
+    return loadPayments();
   });
 
   document.getElementById('payment-form').addEventListener('submit', async (e) => {
@@ -194,9 +194,9 @@
           'Idempotency-Key': pendingIdempotencyKey,
         },
         body: JSON.stringify({
-          referenceId: form.referenceId.value.trim(),
-          citizenId: form.citizenId.value.trim(),
-          method: form.method.value,
+          referenceId: form.elements.namedItem('referenceId').value.trim(),
+          citizenId: form.elements.namedItem('citizenId').value.trim(),
+          method: form.elements.namedItem('method').value,
           currency: 'MAD',
         }),
       });
@@ -222,6 +222,6 @@
   });
 
   applyI18n();
-  loadPayments();
+  void loadPayments();
 })();
 

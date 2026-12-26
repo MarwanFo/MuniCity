@@ -101,6 +101,13 @@ def verify(apps):
         "sonar.coverage.jacoco.xmlReportPaths": ("target/site/jacoco/jacoco.xml",),
     }
     with (OUT / "sonar.properties").open("w", encoding="utf-8") as out:
+        print("sonar.javascript.lcov.reportPaths=target/ci/ui.lcov", file=out)
+        # PostgreSQL distinguishes the empty string from NULL, unlike Oracle PL/SQL.
+        print("sonar.issue.ignore.multicriteria=v15,v16", file=out)
+        for key, migration in (("v15", "V15__instruction"), ("v16", "V16__decisions")):
+            prefix = f"sonar.issue.ignore.multicriteria.{key}"
+            print(f"{prefix}.ruleKey=plsql:NullComparison", file=out)
+            print(f"{prefix}.resourceKey=src/main/resources/db/migration/{migration}.sql", file=out)
         for key, paths in settings.items():
             entries = [(folder / p).as_posix() for folder in apps.values() for p in paths if (folder / p).exists()]
             if entries:

@@ -21,7 +21,8 @@ class ParcoursDepotTest {
     private final Citoyen citoyen = new Citoyen(UUID.randomUUID(), "Amal", "Test", "amal@example.test");
 
     @BeforeEach
-    void preparer() {
+    void preparer(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dossier) {
+        depot.stockage = new StockagePieces(dossier);
         depot.contexte = mock(SessionContext.class);
         when(depot.contexte.getCallerPrincipal()).thenReturn(() -> "amal");
         depot.service = mock(DepotService.class);

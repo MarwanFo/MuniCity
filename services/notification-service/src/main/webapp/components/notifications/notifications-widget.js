@@ -142,15 +142,15 @@
           const msg = JSON.parse(ev.data);
           // Jamais de HTML brut : uniquement textContent + annonce polie.
           announcer.textContent = `Nouvelle notification : ${msg.subject || ''}`;
-          loadPage(0);
+          return loadPage(0);
         } catch {
           // Ignore malformed frame
         }
       });
     }
 
-    loadPage(0);
     connectWs();
+    return loadPage(0);
   }
 
   window.MuniCityNotifications = { mount };
