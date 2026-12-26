@@ -29,7 +29,14 @@
         "startsAt": { "$ref": "#/$defs/instant" }
       },
       "oneOf": [
-        { "properties": { "type": { "const": "AppointmentBooked" } } },
+        { "properties": { "type": { "enum": ["AppointmentBooked", "AppointmentReminder"] } } },
+        {
+          "required": ["expiresAt"],
+          "properties": {
+            "type": { "const": "AppointmentOffered" },
+            "expiresAt": { "$ref": "#/$defs/instant" }
+          }
+        },
         {
           "required": ["reasonCode"],
           "properties": {
@@ -38,6 +45,14 @@
           }
         }
       ]
+    },
+    {
+      "required": ["applicationId", "dueDate"],
+      "properties": {
+        "type": { "const": "ApplicationDeadlineReminder" },
+        "applicationId": { "$ref": "#/$defs/id" },
+        "dueDate": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+      }
     },
     {
       "required": ["applicationId", "decisionId", "outcome"],

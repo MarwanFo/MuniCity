@@ -2,9 +2,40 @@
 
 MuniCity est un projet d’administration municipale en ligne réalisé en binôme dans le cadre du module de programmation distribuée J2EE / Jakarta EE. Le parcours prévu permet à un citoyen de prendre rendez-vous, de déposer un dossier, de régler les frais et de récupérer un document vérifiable par QR code.
 
-**État actuel** — Le cœur Jakarta EE 10 déploie une page JSP sur WildFly, initialise sa base PostgreSQL 16 avec Flyway et vérifie sa disponibilité via JPA et MicroProfile Health. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
+Le cœur Jakarta EE 10 affiche les créneaux des annexes et gère les réservations sur WildFly avec PostgreSQL 16. Le [Kanban du binôme](https://github.com/users/MarwanFo/projects/2/views/1) suit l’avancement des fonctionnalités sur huit semaines.
 
-## Lancer le cœur en local
+## Démarrer la plateforme intégrée
+
+Depuis la racine de cette branche, avec Docker Desktop en mode conteneurs Linux, lancer
+
+```powershell
+docker compose up -d
+```
+
+Le premier démarrage télécharge les images et compile les six modules. Suivre le démarrage avec `docker compose ps -a`. Les tâches `init` et `seed` se terminent avec le code 0. Attendre que la Gateway soit en bonne santé avant d’ouvrir [le portail](http://127.0.0.1:8090/municity/). Utiliser exactement cette adresse pour la redirection Keycloak.
+
+Le projet Compose `municity-local` génère les secrets dans des volumes locaux. Pour afficher le mot de passe des comptes fictifs dans un terminal privé, exécuter
+
+```powershell
+docker compose run --rm --no-deps -T init cat /private/demo
+```
+
+Les deux citoyens utilisent `citoyen.demo` et `citoyen2.demo`. Les agents utilisent `instructeur.demo`, `responsable.demo`, `guichet.demo`, `regisseur.demo`, `voirie.demo` ou `admin.demo`. Ouvrir deux profils de navigateur pour tester la concurrence. Le portail local utilise le client confidentiel `portal-local` de Keycloak pour Jakarta Security 3.0. Le client `municity-core` exige PKCE S256 pour les essais d’API.
+
+| Service | Accès local |
+| --- | --- |
+| Gateway | [Santé](http://127.0.0.1:8090/actuator/health) |
+| Keycloak | [Realm MuniCity](http://127.0.0.1:8180/realms/municity/.well-known/openid-configuration) |
+| MailHog | [Courriels de test](http://127.0.0.1:8025/) |
+| Registre SOAP | [WSDL](http://127.0.0.1:8095/ws/registry?wsdl) |
+| Prometheus | [Cibles](http://127.0.0.1:9090/targets) |
+| Grafana | [Tableau MuniCity](http://127.0.0.1:3000/d/municity-overview) |
+
+Pour Grafana, utiliser `admin` et remplacer `/private/demo` par `/private/grafana` dans la commande ci-dessus. Les API de taxes, de paiements et de notifications passent par la Gateway sous `/api/v1` avec un jeton Bearer.
+
+Pour arrêter la plateforme en conservant les données et les secrets, utiliser `docker compose down`. Relancer avec la commande de démarrage. Après modification du code, ajouter `--build` pour reconstruire les images concernées.
+
+## Lancer le cœur seul en local
 
 Les exemples utilisent PowerShell et Docker Desktop en mode conteneurs Linux. Le lancement avec Docker nécessite uniquement Git et Docker. Pour compiler sur le poste, installer également un JDK 21 référencé par `JAVA_HOME` et Maven 3.9+.
 
@@ -41,7 +72,9 @@ docker run -d --name municity-core --network municity-local -p 127.0.0.1:8080:80
 docker inspect --format '{{.State.Health.Status}}' municity-core
 ```
 
-Quand le statut passe de `starting` à `healthy`, ouvrir [MuniCity](http://localhost:8080/municity/). La page affiche **Bienvenue sur MuniCity**. Pour diagnostiquer un échec, consulter `docker logs municity-core`.
+Quand le statut passe de `starting` à `healthy`, ouvrir [MuniCity](http://localhost:8080/municity/) ou [Rendez-vous au guichet](http://localhost:8080/municity/rendez-vous). Sur une base vierge, la page affiche « Aucun créneau prévu ». Pour diagnostiquer un échec, consulter `docker logs municity-core`.
+
+Les horaires sont publics. Réserver exige un compte citoyen authentifié. Le raccordement à Keycloak dépend de B04 et devra fournir le `sub` du citoyen comme nom du principal WildFly. Le serveur recherche ce sujet dans `citoyen.sub_keycloak`. Le formulaire transmet seulement le créneau choisi et un jeton CSRF.
 
 Pour suspendre cet environnement, exécuter `docker stop municity-core municity-db`. Pour le reprendre, lancer `docker start municity-db`, attendre que PostgreSQL soit prêt, puis lancer `docker start municity-core`. Les commandes de création sont réservées au premier lancement.
 
@@ -55,6 +88,24 @@ mvn clean verify
 ```
 
 Vérifier que Maven utilise Java 21. La commande `verify` exécute les tests JUnit 5 et Mockito, applique deux fois les migrations sur PostgreSQL et vérifie la conservation des données. JaCoCo impose au moins 60 % de couverture des lignes. Consulter `target/site/jacoco/index.html`. Pour les seuls tests unitaires, utiliser `mvn test`.
+
+### 4. Tester une réservation à deux dans des navigateurs distincts
+
+Avec Docker et le JDK 21, lancer depuis la racine de la branche A05 ou après son intégration.
+
+```powershell
+docker build -t municity-core:a05 .
+mvn "-Dit.test=RM07Test,ReservationNavigateur" verify
+```
+
+Le test démarre une base PostgreSQL temporaire et deux serveurs accessibles uniquement sur la boucle locale. Chaque serveur utilise une copie du WAR avec une identité de test distincte. Le WAR de livraison et la base de développement restent intacts.
+
+1. Ouvrir les deux liens imprimés par Maven pour Amal et Bilal dans deux navigateurs avant de réserver. Conserver le nom d’hôte et le port de chaque lien pour garder les sessions séparées.
+2. Chez Amal, choisir le créneau avec une seule place. Actualiser la confirmation. La référence reste identique et le créneau affiche « Déjà réservé ».
+3. Chez Bilal, cliquer sur le même créneau depuis la page ouverte avant la réservation. Le serveur répond en HTTP 409 avec un message de conflit et les horaires actualisés.
+4. Copier uniquement la partie `?reservation=…` du lien de confirmation d’Amal et l’ajouter à l’URL de Bilal, en conservant son port. La réponse HTTP 404 préserve la confidentialité de la réservation.
+
+Les serveurs s’arrêtent après cinq minutes. Ce test simule les identités et ne valide pas la connexion Keycloak. Le test automatisé `RM07Test` vérifie la concurrence en base.
 
 ### Alternative pour Eclipse ou IntelliJ : déployer le WAR sur WildFly
 
@@ -88,7 +139,7 @@ curl.exe -fsS http://localhost:8080/municity/
 
 | Paramètre | Valeur attendue |
 | --- | --- |
-| Construction | Contexte à la racine, fichier `Dockerfile`. WildFly 38.0.1.Final et JRE 21, utilisateur `1000:1000`. |
+| Construction | Contexte à la racine, fichier `Dockerfile`. WildFly EE 10 41.0.1.Final et JRE 21, utilisateur `1000:1000`. |
 | Base dédiée | PostgreSQL 16 prêt avant le démarrage du cœur. L’utilisateur doit pouvoir créer les tables dans le schéma `public`. |
 | `MUNICITY_DB_URL` | URL JDBC, par exemple `jdbc:postgresql://municity-db:5432/municity`. Adapter le nom DNS au service PostgreSQL du réseau Compose. |
 | `MUNICITY_DB_USER`, `MUNICITY_DB_PASSWORD` | Identifiants de la base du cœur fournis à l’exécution. |
@@ -109,6 +160,12 @@ Flyway applique les [migrations SQL](src/main/resources/db/migration) au démarr
 Chaque membre écrit les tests et la documentation de ses composants et relit les pull requests de l’autre. Le binôme valide ensemble les contrats d’API, les événements JMS et les scénarios de bout en bout.
 
 ## Architecture cible du binôme
+
+La [contribution au rapport](docs/rapport/partie-marwan.md) présente les cas d’utilisation, le modèle et RM-01. Le [guide de transfert](docs/rapport/transfert-reservation.md) détaille la démonstration de concurrence sur la branche A05.
+
+Vidéo de démonstration du binôme : lien à ajouter après enregistrement et vérification des droits d’accès.
+
+Les comptes par rôle et leurs instructions seront documentés après validation du realm partagé. Les identités fictives de la démonstration A05 sont créées dans son environnement de test.
 
 ```mermaid
 flowchart LR
@@ -134,6 +191,8 @@ Chaque composant persistant gère sa propre base. Les échanges synchrones utili
 **Premier scénario d’intégration** — Marwan enregistre un rendez-vous et publie l’événement `AppointmentBooked`. Le service de Chaymae consomme le message et envoie une confirmation dans MailHog. Le binôme vérifie qu’une nouvelle tentative sur le même créneau et le rejeu du message laissent une seule réservation et un seul courriel.
 
 ## Suivre une contribution
+
+Le [guide de CI et de livraison](docs/core/ci-livraison.md) décrit les contrôles bloquants, les variables SonarCloud, les rapports GitHub Actions et les noms d’images GHCR à vérifier avec le Compose de production.
 
 1. Choisir une [issue du dépôt](https://github.com/MarwanFo/MuniCity/issues) et déplacer sa carte de **À faire** vers **En cours**. Le préfixe `[S1]` à `[S8]` indique la semaine prévue.
 2. Partir de `develop` à jour et créer une branche `feature/F-xx-description` ou `fix/description`. Référencer le numéro de l’issue dans le commit.

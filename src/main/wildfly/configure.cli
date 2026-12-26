@@ -1,5 +1,8 @@
 embed-server --server-config=standalone-municity.xml --std-out=echo
 
+# Dans cette image dédiée, l'identité provient de Jakarta Security et de Keycloak.
+/subsystem=undertow/application-security-domain=other:write-attribute(name=integrated-jaspi,value=false)
+
 if (outcome != success) of /extension=org.wildfly.extension.microprofile.health-smallrye:read-resource
     /extension=org.wildfly.extension.microprofile.health-smallrye:add
 end-if
@@ -26,5 +29,8 @@ if (outcome != success) of /subsystem=datasources/data-source=MuniCityDS:read-re
         check-valid-connection-sql="SELECT 1",\
         blocking-timeout-wait-millis=3000)
 end-if
+
+# Le multipart contient aussi les champs, les en-têtes et les délimiteurs.
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=max-post-size,value=10551296)
 
 stop-embedded-server

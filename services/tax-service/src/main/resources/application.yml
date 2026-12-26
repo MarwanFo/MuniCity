@@ -1,0 +1,43 @@
+server:
+  port: ${TAX_SERVICE_PORT:8091}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: tax-service
+  datasource:
+    url: ${TAX_DB_URL:jdbc:postgresql://postgres-taxes:5432/municity_taxes}
+    username: ${TAX_DB_USER:municity_tax}
+    password: ${TAX_DB_PASSWORD:change-me}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  cloud:
+    consul:
+      enabled: ${CONSUL_ENABLED:true}
+      host: ${CONSUL_HOST:consul}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:true}
+        register: ${CONSUL_ENABLED:true}
+        prefer-ip-address: true
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        instance-id: ${spring.application.name}-${random.value}
+
+springdoc:
+  api-docs:
+    path: /api/v1/taxes/openapi
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+

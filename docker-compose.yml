@@ -1,0 +1,362 @@
+name: municity-local
+
+x-ready: &ready
+  condition: service_healthy
+x-prepared: &prepared
+  condition: service_completed_successfully
+x-check: &check
+  interval: 6s
+  timeout: 5s
+  retries: 12
+  start_period: 40s
+x-postgres: &postgres
+  image: postgres:16-alpine
+  depends_on:
+    init: *prepared
+  networks: [data]
+  healthcheck:
+    <<: *check
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+x-spring: &spring
+  CONSUL_HOST: consul
+  CONSUL_PORT: "8500"
+  CONSUL_ENABLED: "true"
+  # Consul voit les noms DNS du réseau backend, pas les IP privées du réseau data.
+  SPRING_CLOUD_CONSUL_DISCOVERY_PREFERIPADDRESS: "false"
+  SPRING_CLOUD_CONSUL_DISCOVERY_HEALTHCHECKINTERVAL: 3s
+  JAVA_TOOL_OPTIONS: "-Xmx300m -XX:ActiveProcessorCount=2 -Dmanagement.metrics.distribution.percentiles-histogram.http.server.requests=true"
+  KEYCLOAK_JWKS_URI: http://keycloak:8180/realms/municity/protocol/openid-connect/certs
+  KEYCLOAK_ISSUER_URI: http://127.0.0.1:8180/realms/municity
+
+services:
+  init:
+    image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    network_mode: none
+    command: ["node", "/config/init.mjs"]
+    volumes:
+      - ./infra/local/init.mjs:/config/init.mjs:ro
+      - ./infra/keycloak/realm-municity.json:/config/realm.json:ro
+      - private:/private
+      - realm:/realm
+      - broker-data:/broker-data
+      - identity-data:/kc-data
+      - auth-db-core:/db-core
+      - auth-db-notifications:/db-notifications
+      - auth-db-payments:/db-payments
+      - auth-db-taxes:/db-taxes
+      - auth-keycloak:/keycloak
+      - auth-broker:/broker
+      - auth-notification:/notification
+      - auth-core:/core
+      - auth-grafana:/grafana
+
+  postgres-core:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: municity
+      POSTGRES_DB: municity
+      POSTGRES_PASSWORD_FILE: /auth/password
+    volumes:
+      - auth-db-core:/auth:ro
+      - pg-core:/var/lib/postgresql/data
+
+  postgres-notifications:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: municity_notif
+      POSTGRES_DB: municity_notifications
+      POSTGRES_PASSWORD_FILE: /auth/password
+    volumes:
+      - auth-db-notifications:/auth:ro
+      - pg-notifications:/var/lib/postgresql/data
+
+  postgres-payments:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: municity_pay
+      POSTGRES_DB: municity_payments
+      POSTGRES_PASSWORD_FILE: /auth/password
+    volumes:
+      - auth-db-payments:/auth:ro
+      - pg-payments:/var/lib/postgresql/data
+
+  postgres-taxes:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: municity_tax
+      POSTGRES_DB: municity_taxes
+      POSTGRES_PASSWORD_FILE: /auth/password
+    volumes:
+      - auth-db-taxes:/auth:ro
+      - pg-taxes:/var/lib/postgresql/data
+
+  artemis:
+    image: apache/activemq-artemis:2.37.0-alpine
+    depends_on:
+      init: *prepared
+    entrypoint: ["sh", "-ec", ". /auth/env && exec /docker-run.sh run"]
+    environment:
+      ARTEMIS_USER: municity-broker
+      ANONYMOUS_LOGIN: "false"
+      JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2"
+    volumes:
+      - auth-broker:/auth:ro
+      - broker-data:/var/lib/artemis-instance/data
+      - ./infra/artemis/etc-override:/var/lib/artemis-instance/etc-override:ro
+    networks: [backend]
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8161/console/"]
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [backend]
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8025/api/v2/messages"]
+
+  consul:
+    image: hashicorp/consul:1.19
+    command: ["agent", "-dev", "-client=0.0.0.0"]
+    networks: [backend]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "consul", "members"]
+
+  # Le portail et la Gateway partagent la boucle locale de Keycloak.
+  # Ainsi le navigateur et le client OIDC utilisent exactement le même issuer.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    depends_on:
+      init: *prepared
+    entrypoint: ["bash", "-ec", "source /auth/env && exec /opt/keycloak/bin/kc.sh start-dev --http-port=8180 --import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://127.0.0.1:8180
+      JAVA_OPTS_KC_HEAP: "-Xms64m -Xmx384m"
+      JAVA_OPTS_APPEND: "-XX:ActiveProcessorCount=2"
+    volumes:
+      - auth-keycloak:/auth:ro
+      - realm:/opt/keycloak/data/import:ro
+      - ./infra/keycloak/themes/municity:/opt/keycloak/themes/municity:ro
+      - identity-data:/opt/keycloak/data/h2
+    ports: ["127.0.0.1:8180:8180", "127.0.0.1:8090:8090"]
+    networks:
+      frontend: {}
+      backend:
+        aliases: [gateway, core]
+      data: {}
+    healthcheck:
+      <<: *check
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8180; printf 'GET /realms/municity/.well-known/openid-configuration HTTP/1.0\\r\\nHost: 127.0.0.1\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"]
+
+  notification-service:
+    build: ./services/notification-service
+    depends_on:
+      postgres-notifications: *ready
+      artemis: *ready
+      mailhog: *ready
+    entrypoint: ["sh", "-ec", ". /auth/env && exec wildfly/bin/standalone.sh -c standalone-full-notification.xml -b 0.0.0.0"]
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx320m -XX:ActiveProcessorCount=2 -Djava.net.preferIPv4Stack=true"
+      # Le pilote laisse PostgreSQL typer les paramètres JSON de notification_job.
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres-notifications:5432/municity_notifications?stringtype=unspecified
+      NOTIFICATION_DB_USER: municity_notif
+      ARTEMIS_HOST: artemis
+      ARTEMIS_USER: municity-broker
+      SMTP_HOST: mailhog
+      SMTP_PORT: "1025"
+    volumes: [auth-notification:/auth:ro]
+    networks: [backend, data]
+
+  core:
+    build:
+      context: .
+      args:
+        OIDC: "true"
+    network_mode: service:keycloak
+    depends_on:
+      keycloak: *ready
+      postgres-core: *ready
+      artemis: *ready
+    entrypoint: ["sh", "-ec", ". /auth/env && exec wildfly/bin/standalone.sh -c standalone-municity.xml -b 0.0.0.0"]
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx384m -XX:ActiveProcessorCount=2 -Djava.net.preferIPv4Stack=true"
+      MUNICITY_DB_URL: jdbc:postgresql://postgres-core:5432/municity
+      MUNICITY_DB_USER: municity
+      MUNICITY_DEMO: "true"
+      MUNICITY_JMS_URL: tcp://artemis:61616
+      MUNICITY_JMS_USER: municity-broker
+      MUNICITY_PUBLIC_URL: http://127.0.0.1:8090/municity
+      MUNICITY_OIDC_ISSUER: http://127.0.0.1:8180/realms/municity
+      MUNICITY_OIDC_CLIENT_ID: portal-local
+      MUNICITY_GATEWAY_URL: http://127.0.0.1:8090
+      MUNICITY_TOKEN_URL: http://127.0.0.1:8180/realms/municity/protocol/openid-connect/token
+      MUNICITY_KC_URL: http://keycloak:8180
+      MUNICITY_KC_DEMO: "true"
+      MUNICITY_KC_CLIENT_ID: municity-admin-client
+    volumes:
+      - auth-core:/auth:ro
+      - pieces:/var/lib/municity/pieces
+
+  seed:
+    image: postgres:16-alpine
+    depends_on:
+      core: *ready
+      tax-service: *ready
+      payment-service: *ready
+    networks: [data]
+    volumes:
+      - auth-db-core:/auth:ro
+      - ./infra/local/seed.sql:/seed.sql:ro
+      - auth-db-taxes:/tax-auth:ro
+      - auth-db-payments:/pay-auth:ro
+      - ./infra/demo/seed-taxes.sql:/taxes.sql:ro
+      - ./infra/local/identites.sql:/identites.sql:ro
+      - ./infra/demo/seed-payments.sql:/payments.sql:ro
+    command:
+      - sh
+      - -ec
+      - |
+        PGPASSWORD=$$(cat /auth/password) psql -h postgres-core -U municity -d municity -v ON_ERROR_STOP=1 -f /seed.sql
+        PGPASSWORD=$$(cat /tax-auth/password) psql -1 -h postgres-taxes -U municity_tax -d municity_taxes -v ON_ERROR_STOP=1 -f /taxes.sql -f /identites.sql
+        PGPASSWORD=$$(cat /pay-auth/password) psql -1 -h postgres-payments -U municity_pay -d municity_payments -v ON_ERROR_STOP=1 -f /payments.sql
+
+  registry-simulator:
+    build: ./services/registry-simulator
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx160m -XX:ActiveProcessorCount=2"
+    networks: [backend]
+    ports: ["127.0.0.1:8095:8095"]
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:8095/ws/registry?wsdl'"]
+
+  tax-service:
+    build: ./services/tax-service
+    depends_on:
+      postgres-taxes: *ready
+      consul: *ready
+    environment:
+      <<: *spring
+      SPRING_CLOUD_CONSUL_DISCOVERY_HOSTNAME: tax-service
+      SPRING_CLOUD_CONSUL_DISCOVERY_INSTANCEID: tax-service-local
+    volumes:
+      - auth-db-taxes:/run/db:ro
+    entrypoint: ["sh", "-ec", "export TAX_DB_PASSWORD=$$(cat /run/db/password); exec java -jar /app/tax-service.jar"]
+    networks: [backend, data]
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8091/actuator/health"]
+
+  payment-service:
+    build: ./services/payment-service
+    depends_on:
+      postgres-payments: *ready
+      consul: *ready
+      registry-simulator: *ready
+    environment:
+      <<: *spring
+      SPRING_CLOUD_CONSUL_DISCOVERY_HOSTNAME: payment-service
+      SPRING_CLOUD_CONSUL_DISCOVERY_INSTANCEID: payment-service-local
+    volumes:
+      - auth-db-payments:/run/db:ro
+    entrypoint: ["sh", "-ec", "export PAYMENT_DB_PASSWORD=$$(cat /run/db/password); exec java -jar /app/payment-service.jar"]
+    networks: [backend, data]
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8092/actuator/health"]
+
+  gateway:
+    build: ./gateway
+    network_mode: service:keycloak
+    depends_on:
+      keycloak: *ready
+      core: *ready
+      consul: *ready
+      notification-service: *ready
+      tax-service: *ready
+      payment-service: *ready
+    environment:
+      <<: *spring
+      SPRING_CLOUD_CONSUL_DISCOVERY_HOSTNAME: gateway
+      SPRING_CLOUD_CONSUL_DISCOVERY_INSTANCEID: gateway-local
+      CORE_ROUTE_URI: http://127.0.0.1:8080
+      NOTIFICATION_ROUTE_URI: http://notification-service:8080
+      NOTIFICATION_WS_URI: ws://notification-service:8080
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8090/actuator/health"]
+
+  metrics:
+    image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    network_mode: service:notification-service
+    depends_on:
+      notification-service: *ready
+    user: "1001:1001"
+    volumes:
+      - auth-broker:/auth:ro
+      - ./infra/local/metrics.mjs:/metrics.mjs:ro
+    entrypoint: ["sh", "-ec", ". /auth/env && exec node /metrics.mjs"]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9110/artemis"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    networks: [backend]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/-/healthy"]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    entrypoint: ["sh", "-ec", ". /auth/env && exec /run.sh"]
+    environment:
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    depends_on:
+      init: *prepared
+      prometheus: *ready
+    networks: [backend]
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - auth-grafana:/auth:ro
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/health"]
+
+networks:
+  frontend:
+  backend:
+  data:
+    internal: true
+
+volumes:
+  private:
+  realm:
+  broker-data:
+  auth-db-core:
+  auth-db-notifications:
+  auth-db-taxes:
+  auth-db-payments:
+  auth-keycloak:
+  auth-broker:
+  auth-core:
+  auth-notification:
+  auth-grafana:
+  pg-core:
+  pg-notifications:
+  pg-taxes:
+  pg-payments:
+  identity-data:
+  pieces:
+  prometheus-data:
+  grafana-data:

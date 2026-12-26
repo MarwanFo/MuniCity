@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "type": "ApplicationDeadlineReminder",
+  "eventId": "00000000-0000-4000-8000-000000000006",
+  "occurredAt": "2035-10-07T09:00:00Z",
+  "correlationId": "00000000-0000-4000-8000-000000000006",
+  "applicationId": "dem-54",
+  "citizenId": "cit-43",
+  "recipientEmail": "bilal@example.test",
+  "dueDate": "2035-10-09"
+}

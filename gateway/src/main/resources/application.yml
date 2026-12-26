@@ -1,0 +1,100 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: municity-gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_JWKS_URI:http://keycloak:8080/realms/municity/protocol/openid-connect/certs}
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8180/realms/municity}
+  config:
+    import: "optional:consul:${CONSUL_HOST:localhost}:${CONSUL_PORT:8500}"
+  cloud:
+    consul:
+      enabled: ${CONSUL_ENABLED:true}
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:true}
+        register: ${CONSUL_ENABLED:true}
+        prefer-ip-address: true
+        query-passing: true
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        instance-id: ${spring.application.name}-${random.value}
+      config:
+        enabled: ${CONSUL_CONFIG_ENABLED:true}
+        format: YAML
+        prefixes:
+          - municity
+        default-context: gateway
+        data-key: data
+    gateway:
+      server:
+        webflux:
+          forwarded:
+            enabled: true
+          x-forwarded:
+            enabled: true
+            for-enabled: true
+            host-enabled: true
+            port-enabled: true
+            proto-enabled: true
+            prefix-enabled: true
+          routes:
+            # Cœur Jakarta EE (A08 : préserve /municity et X-Forwarded-* pour OIDC)
+            - id: municity-core
+              uri: ${CORE_ROUTE_URI:lb://municity-core}
+              predicates:
+                - Path=/municity,/municity/**
+              filters:
+                - PreserveHostHeader
+
+            # Microservice Taxes locales (B09 / B10)
+            - id: tax-service
+              uri: ${TAX_ROUTE_URI:lb://tax-service}
+              predicates:
+                - Path=/api/v1/taxpayers/**,/api/v1/taxes/**
+
+            # Microservice Paiements et quittances (B14 / B15)
+            - id: payment-service
+              uri: ${PAYMENT_ROUTE_URI:lb://payment-service}
+              predicates:
+                - Path=/api/v1/payments/**
+
+            # Microservice Notifications (B05 / B06 / B16)
+            - id: notification-service
+              uri: ${NOTIFICATION_ROUTE_URI:lb://notification-service}
+              predicates:
+                - Path=/api/v1/notifications/**
+              filters:
+                - PrefixPath=/notification-service
+
+            # WebSocket Notifications temps réel (B16)
+            - id: notification-ws
+              uri: ${NOTIFICATION_WS_URI:lb:ws://notification-service}
+              predicates:
+                - Path=/ws/notifications/**
+              filters:
+                - PrefixPath=/notification-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+
+municity:
+  security:
+    expected-audience: ${MUNICITY_API_AUDIENCE:municity-api}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    requests-per-minute: ${RATE_LIMIT_RPM:100}
+
