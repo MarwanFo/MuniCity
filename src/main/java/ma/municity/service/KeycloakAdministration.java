@@ -23,9 +23,25 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class KeycloakAdministration {
     private static final HttpClient CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     private static final String ADMIN = "/admin/realms/municity";
-    private final String base = System.getenv("MUNICITY_KC_URL");
-    private final String client = System.getenv("MUNICITY_KC_CLIENT_ID");
-    private final String secret = System.getenv("MUNICITY_KC_CLIENT_SECRET");
+    private final String base;
+    private final String client;
+    private final String secret;
+    private final boolean demo;
+    private final HttpClient transport;
+
+    public KeycloakAdministration() {
+        this(System.getenv("MUNICITY_KC_URL"), System.getenv("MUNICITY_KC_CLIENT_ID"),
+                System.getenv("MUNICITY_KC_CLIENT_SECRET"),
+                Boolean.parseBoolean(System.getenv("MUNICITY_KC_DEMO")), CLIENT);
+    }
+
+    KeycloakAdministration(String base, String client, String secret, boolean demo, HttpClient transport) {
+        this.base = base;
+        this.client = client;
+        this.secret = secret;
+        this.demo = demo;
+        this.transport = transport;
+    }
 
     @Resource
     SessionContext contexte;
@@ -110,7 +126,7 @@ public class KeycloakAdministration {
 
     private String jeton() {
         if (base == null || client == null || client.isBlank() || secret == null || secret.isBlank()
-                || !(base.startsWith("https://") || (Boolean.parseBoolean(System.getenv("MUNICITY_KC_DEMO"))
+                || !(base.startsWith("https://") || (demo
                 && (base.equals("http://keycloak:8080") || base.equals("http://keycloak:8180"))))) {
             throw new AdministrationRefusee(503, "Connexion au service d’identité non configurée.");
         }
@@ -133,9 +149,9 @@ public class KeycloakAdministration {
                         : HttpRequest.BodyPublishers.ofString(corps.toString())));
     }
 
-    private static JsonValue envoyer(HttpRequest.Builder demande) {
+    private JsonValue envoyer(HttpRequest.Builder demande) {
         try {
-            var reponse = CLIENT.send(demande.timeout(Duration.ofSeconds(6)).build(),
+            var reponse = transport.send(demande.timeout(Duration.ofSeconds(6)).build(),
                     HttpResponse.BodyHandlers.ofString(UTF_8));
             switch (reponse.statusCode()) {
                 case 200 -> {
