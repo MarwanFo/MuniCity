@@ -80,3 +80,5 @@
   .mc .bar span { font-size: 0.82rem; }
 }
 
+
+.mc [hidden] { display: none !important; }

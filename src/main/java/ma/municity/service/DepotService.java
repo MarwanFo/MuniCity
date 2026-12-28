@@ -48,12 +48,12 @@ public class DepotService {
 
     public List<Demarche> demarches() {
         List<?> lignes = em.createNativeQuery("""
-                select d.id, d.libelle, s.nom, d.revision, d.frais_mad, d.delai_jours
+                select d.id, d.libelle, s.nom, d.revision, d.frais_mad, d.delai_jours, d.code
                 from demarche d join service s on s.id=d.service_id
                 where d.active and s.actif order by d.libelle, d.code
                 """).getResultList();
         return lignes.stream().map(Object[].class::cast)
-                .map(r -> new Demarche((UUID) r[0], (String) r[1], (String) r[2],
+                .map(r -> new Demarche((UUID) r[0], (String) r[6], (String) r[1], (String) r[2],
                         (int) r[3], (BigDecimal) r[4], (int) r[5])).toList();
     }
 

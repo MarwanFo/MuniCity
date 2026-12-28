@@ -17,8 +17,14 @@ public class ConnexionServlet extends HttpServlet {
             res.sendError(401);
             return;
         }
-        req.getSession();
+        var session = req.getSession();
         req.changeSessionId();
+        Object code = session.getAttribute("portail.demarcheConnexion");
+        session.removeAttribute("portail.demarcheConnexion");
+        if (req.isUserInRole("CITOYEN") && code instanceof String demarche && demarche.matches("[A-Z0-9][A-Z0-9_-]{0,31}")) {
+            res.sendRedirect(req.getContextPath() + "/depot?demarche=" + demarche);
+            return;
+        }
         res.sendRedirect(req.getContextPath() + "/");
     }
 }

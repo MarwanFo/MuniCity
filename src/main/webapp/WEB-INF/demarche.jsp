@@ -24,6 +24,15 @@
             </dl>
             <mc:conditions fiche="${fiche}"/>
         </div>
+        <c:choose>
+            <c:when test="${citoyen}">
+                <c:url var="depot" value="/depot"><c:param name="demarche" value="${fiche.code}"/></c:url>
+                <a class="action" href="${fn:escapeXml(depot)}">Déposer une demande</a>
+            </c:when>
+            <c:when test="${not connecte and connexionDisponible}">
+                <a class="action" href="?deposer=1">Se connecter pour déposer une demande</a>
+            </c:when>
+        </c:choose>
     </section>
     <section class="panel documents">
         <h2>Pièces à fournir</h2>

@@ -24,14 +24,14 @@ class KeycloakAdministrationTest {
         UUID id = UUID.randomUUID();
         var compte = mock(JsonObject.class);
         when(compte.getString("username")).thenReturn("agent-test");
-        KeycloakAdministration.verifierModification(id, compte, "autre");
+        KeycloakAdministration.verifierModification(id.toString(), compte, "autre");
         for (String auteur : List.of("AGENT-test", id.toString())) {
             var refus = assertThrows(AdministrationRefusee.class,
-                    () -> KeycloakAdministration.verifierModification(id, compte, auteur));
+                    () -> KeycloakAdministration.verifierModification(id.toString(), compte, auteur));
             assertEquals(403, refus.statut());
         }
         when(compte.containsKey("serviceAccountClientId")).thenReturn(true);
         assertThrows(AdministrationRefusee.class,
-                () -> KeycloakAdministration.verifierModification(id, compte, "autre"));
+                () -> KeycloakAdministration.verifierModification(id.toString(), compte, "autre"));
     }
 }

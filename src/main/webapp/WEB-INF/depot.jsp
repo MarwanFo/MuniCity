@@ -107,7 +107,7 @@
                             <select id="choix" name="choix" required>
                                 <option value=""><fmt:message key="choose"/></option>
                                 <c:forEach items="${vue.demarches()}" var="d">
-                                    <option value="${d.id()}" ${d.id() == vue.demarche().id() ? 'selected' : ''}><c:out value="${d.libelle()}"/> · <c:out value="${d.service()}"/></option>
+                                    <option value="${d.id()}" ${(empty param.demarche ? d.id() == vue.demarche().id() : d.code() == param.demarche) ? 'selected' : ''}><c:out value="${d.libelle()}"/> · <c:out value="${d.service()}"/></option>
                                 </c:forEach>
                             </select>
                         </div>

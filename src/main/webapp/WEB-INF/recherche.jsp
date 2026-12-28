@@ -59,7 +59,9 @@
                 <p><fmt:message key="page"/> ${resultat.numero()} / ${resultat.pages()}</p>
             </c:if>
         </div>
-        <c:if test="${empty resultat.lignes()}"><p class="vide"><fmt:message key="empty"/></p></c:if>
+        <c:if test="${empty resultat.lignes()}"><p class="vide"><fmt:message key="empty"/></p>
+            <c:if test="${instructeur}"><a class="bouton" href="${root}/instruction"><fmt:message key="claim"/></a></c:if>
+        </c:if>
         <c:forEach var="d" items="${resultat.lignes()}">
             <article>
                 <div class="fiche">

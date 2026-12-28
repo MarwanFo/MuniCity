@@ -128,7 +128,7 @@ class DepotServiceIT {
         var tiers = assertThrows(DepotRefuse.class, () -> executer(2, s -> s.confirmer(vue, List.of(document))));
         assertEquals(403, tiers.statut());
         var d = vue.demarche();
-        var gratuit = new Demarche(d.id(), d.libelle(), d.service(), d.revision(), BigDecimal.ZERO, d.jours());
+        var gratuit = new Demarche(d.id(), d.code(), d.libelle(), d.service(), d.revision(), BigDecimal.ZERO, d.jours());
         var falsifie = new Vue(vue.depot(), 6, 6, List.of(), List.of(), gratuit, vue.annexe(),
                 vue.citoyen(), vue.informations(), vue.types(), List.of(), null);
         assertEquals("catalogue", assertThrows(DepotRefuse.class,

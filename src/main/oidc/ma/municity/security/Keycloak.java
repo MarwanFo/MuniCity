@@ -21,7 +21,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
         claimsDefinition = @ClaimsDefinition(callerNameClaim = "sub", callerGroupsClaim = "groups"),
         logout = @LogoutDefinition(notifyProvider = false, redirectURI = "${identiteOidc.sortie}",
                 accessTokenExpiry = true, identityTokenExpiry = true),
-        useSession = true, useNonce = true, tokenAutoRefresh = false)
+        useSession = true, useNonce = true, tokenAutoRefresh = true)
 public class Keycloak {
     public String getIssuer() {
         String issuer = url("MUNICITY_OIDC_ISSUER");

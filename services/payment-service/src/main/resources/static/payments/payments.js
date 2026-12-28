@@ -1,4 +1,12 @@
 (() => {
+  const portalBase = document.querySelector('meta[name="portal-base"]')?.content;
+  const apiBase = portalBase || '/api/v1';
+  const csrf = document.querySelector('meta[name="portal-csrf"]')?.content;
+  const citizenView = document.querySelector('meta[name="portal-write"]')?.content === 'false';
+  if (citizenView) {
+    document.getElementById('payment-form-heading').hidden = true;
+    document.getElementById('payment-form').closest('.panel').hidden = true;
+  }
   const I18N = {
     fr: {
       'header.context': 'Régie municipale',
@@ -53,6 +61,27 @@
       'msg.unavailable': 'Service unavailable. Check payment status before retrying.',
     },
   };
+
+  if (citizenView) {
+    Object.assign(I18N.fr, {
+      'header.context': 'Espace citoyen',
+      'hero.kicker': 'PAIEMENTS & QUITTANCES',
+      'hero.title': 'Mes paiements et quittances',
+      'hero.subtitle': 'Consultez vos paiements et téléchargez les quittances disponibles.',
+      'list.heading': 'Mes paiements',
+      'list.emptyTitle': 'Aucun paiement enregistré',
+      'list.emptyText': 'Vos paiements et leurs quittances apparaîtront ici.',
+    });
+    Object.assign(I18N.en, {
+      'header.context': 'Citizen portal',
+      'hero.kicker': 'PAYMENTS & RECEIPTS',
+      'hero.title': 'My payments and receipts',
+      'hero.subtitle': 'Review your payments and download available receipts.',
+      'list.heading': 'My payments',
+      'list.emptyTitle': 'No payment recorded',
+      'list.emptyText': 'Your payments and their receipts will appear here.',
+    });
+  }
 
   let lang = 'fr';
   let pendingIdempotencyKey = null;
@@ -122,20 +151,22 @@
       state.className = 'state-label';
       state.textContent = p.status === 'PAID' ? t('list.receiptReady') : p.status;
 
-      const link = document.createElement('a');
-      link.className = 'mc-action';
-      link.href = '/api/v1/payments/' + encodeURIComponent(p.paymentId) + '/receipt.pdf';
-      link.textContent = t('list.downloadPdf');
-      link.setAttribute('aria-describedby', 'pay-' + p.paymentId);
-
-      article.append(detail, state, link);
+      article.append(detail, state);
+      if (p.status === 'PAID' && p.receiptNumber) {
+        const link = document.createElement('a');
+        link.className = 'mc-action';
+        link.href = apiBase + '/payments/' + encodeURIComponent(p.paymentId) + '/receipt.pdf';
+        link.textContent = t('list.downloadPdf');
+        link.setAttribute('aria-describedby', 'pay-' + p.paymentId);
+        article.appendChild(link);
+      }
       container.appendChild(article);
     });
   }
 
   async function loadPayments() {
     try {
-      const res = await fetch('/api/v1/payments', { credentials: 'same-origin' });
+      const res = await fetch(apiBase + '/payments', { credentials: 'same-origin' });
       if (res.status === 401 || res.status === 403) {
         const err = await res.json().catch(() => ({}));
         showFeedback('info', err.message || 'Veuillez vous connecter via le portail MuniCity.');
@@ -186,11 +217,11 @@
     btn.disabled = true;
     btn.textContent = t('form.sending');
     try {
-      const res = await fetch('/api/v1/payments', {
+      const res = await fetch(apiBase + '/payments', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json', ...(csrf && { 'X-CSRF-Token': csrf }),
           'Idempotency-Key': pendingIdempotencyKey,
         },
         body: JSON.stringify({

@@ -1,4 +1,10 @@
 (() => {
+  const portalBase = document.querySelector('meta[name="portal-base"]')?.content;
+  const apiBase = portalBase || '/api/v1';
+  const csrf = document.querySelector('meta[name="portal-csrf"]')?.content;
+  if (document.querySelector('meta[name="portal-write"]')?.content === 'false') {
+    document.getElementById('asset-form').closest('.panel').hidden = true;
+  }
   const I18N = {
     fr: {
       'header.context': 'Fiscalité locale',
@@ -205,7 +211,7 @@
 
   async function openNoticeDetail(id) {
     try {
-      const res = await fetch('/api/v1/taxes/notices/' + encodeURIComponent(id), { credentials: 'same-origin' });
+      const res = await fetch(apiBase + '/taxes/notices/' + encodeURIComponent(id), { credentials: 'same-origin' });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         showFeedback('error', err.message || t('msg.unavailable'));
@@ -230,8 +236,8 @@
     clearFeedback();
     try {
       const [noticesRes, assetsRes] = await Promise.all([
-        fetch('/api/v1/taxes/notices', { credentials: 'same-origin' }),
-        fetch('/api/v1/taxes/assets', { credentials: 'same-origin' }),
+        fetch(apiBase + '/taxes/notices', { credentials: 'same-origin' }),
+        fetch(apiBase + '/taxes/assets', { credentials: 'same-origin' }),
       ]);
       if (noticesRes.status === 401 || noticesRes.status === 403) {
         const err = await noticesRes.json().catch(() => ({}));
@@ -285,10 +291,10 @@
     submitBtn.disabled = true;
     submitBtn.textContent = t('form.sending');
     try {
-      const res = await fetch('/api/v1/taxes/assets', {
+      const res = await fetch(apiBase + '/taxes/assets', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(csrf && { 'X-CSRF-Token': csrf }) },
         body: JSON.stringify({
           citizenId: form.elements.namedItem('citizenId').value.trim(),
           householdId: form.elements.namedItem('householdId').value.trim(),
@@ -320,10 +326,10 @@
     btn.disabled = true;
     btn.textContent = t('form.sending');
     try {
-      const res = await fetch('/api/v1/taxes/notices/issue', {
+      const res = await fetch(apiBase + '/taxes/notices/issue', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(csrf && { 'X-CSRF-Token': csrf }) },
         body: JSON.stringify({ fiscalYear: 2026 }),
       });
       if (!res.ok) {

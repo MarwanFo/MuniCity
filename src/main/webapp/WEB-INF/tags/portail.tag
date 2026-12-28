@@ -44,10 +44,21 @@
     <nav class="wrap">
         <a href="${root}/" aria-current="${titre == 'home'}"><fmt:message key="home"/></a>
         <c:if test="${catalogueDisponible}"><a href="${root}/demarches"><fmt:message key="catalogue"/></a></c:if>
-        <c:if test="${voirDemandes}"><a href="${root}/demandes" aria-current="${titre == 'cases'}"><fmt:message key="cases"/></a></c:if>
+        <c:if test="${voirDemandes}"><a href="${root}/demandes" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/demandes'}"><fmt:message key="cases"/></a></c:if>
+        <c:if test="${citoyen}"><a href="${root}/depot" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/depot'}"><fmt:message key="deposit"/></a></c:if>
+        <c:if test="${citoyen}"><a href="${root}/historique" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/historique'}"><fmt:message key="history"/></a></c:if>
+        <c:if test="${instructeur or guichet}"><a href="${root}/instruction" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/instruction'}"><fmt:message key="instruction"/></a></c:if>
+        <c:if test="${citoyen or responsable or instructeur}"><a href="${root}/decisions" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/decisions'}"><fmt:message key="decisions"/></a></c:if>
+        <c:if test="${guichet}"><a href="${root}/delivrance" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/delivrance'}"><fmt:message key="delivery"/></a></c:if>
+        <c:if test="${responsable or instructeur or guichet}"><a href="${root}/delais" aria-current="${requestScope['jakarta.servlet.forward.servlet_path'] == '/delais'}"><fmt:message key="deadlines"/></a></c:if>
         <c:if test="${citoyen and reservationDisponible}"><a href="${root}/rendez-vous"><fmt:message key="book"/></a></c:if>
         <c:if test="${citoyen and compteDisponible}"><a href="${root}/mon-compte"><fmt:message key="profile"/></a></c:if>
         <c:if test="${administrateur and adminDisponible}"><a href="${root}/admin"><fmt:message key="admin"/></a></c:if>
+        <c:if test="${citoyen or responsable or instructeur or guichet}"><a href="${root}/pieces"><fmt:message key="attachments"/></a></c:if>
+        <c:if test="${responsable or instructeur}"><a href="${root}/completude"><fmt:message key="completeness"/></a></c:if>
+        <c:if test="${financesDisponibles and (citoyen or regisseur or administrateur or responsable or instructeur)}"><a href="${root}/finances/taxes/ui/index.html"><fmt:message key="taxes"/></a></c:if>
+        <c:if test="${financesDisponibles and (citoyen or regisseur or administrateur)}"><a href="${root}/finances/payments/ui/index.html"><fmt:message key="payments"/></a></c:if>
+        <a href="${root}/verifier"><fmt:message key="verifyDocument"/></a>
     </nav>
 </header>
 <main class="wrap"><jsp:doBody/></main>

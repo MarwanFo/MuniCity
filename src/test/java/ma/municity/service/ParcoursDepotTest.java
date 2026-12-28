@@ -15,7 +15,7 @@ import static org.mockito.Mockito.*;
 
 class ParcoursDepotTest {
     private final ParcoursDepot depot = new ParcoursDepot();
-    private final Demarche demarche = new Demarche(UUID.randomUUID(), "Acte", "État civil", 1, BigDecimal.TEN, 3);
+    private final Demarche demarche = new Demarche(UUID.randomUUID(), "ACTE", "Acte", "État civil", 1, BigDecimal.TEN, 3);
     private final Annexe annexe = new Annexe(UUID.randomUUID(), "Centre", "Meknès");
     private final Type type = new Type(UUID.randomUUID(), "Attestation", true);
     private final Citoyen citoyen = new Citoyen(UUID.randomUUID(), "Amal", "Test", "amal@example.test");

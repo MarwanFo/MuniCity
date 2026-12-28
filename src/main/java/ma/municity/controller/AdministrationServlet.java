@@ -111,12 +111,13 @@ public class AdministrationServlet extends HttpServlet {
 
     private void modifier(HttpServletRequest req, String section) {
         String idTexte = req.getParameter("id");
-        UUID id = idTexte == null || idTexte.isBlank() ? null : UUID.fromString(idTexte);
+        boolean avecId = idTexte != null && !idTexte.isBlank();
+        UUID id = avecId && !section.equals("utilisateurs") ? UUID.fromString(idTexte) : null;
         long version = id == null || section.equals("utilisateurs") ? 0 : Long.parseLong(req.getParameter("version"));
         String code = req.getParameter("code");
         String nom = req.getParameter("nom");
         String action = section + "/" + req.getParameter("action");
-        if (id == null && !Set.of("annexes/enregistrer", "services/enregistrer", "demarches/publier",
+        if (!avecId && !Set.of("annexes/enregistrer", "services/enregistrer", "demarches/publier",
                 "utilisateurs/creer").contains(action)) throw new IllegalArgumentException();
         switch (action) {
             case "annexes/enregistrer" -> referentiel.enregistrerAnnexe(new Annexe(id, code, nom,
@@ -130,9 +131,9 @@ public class AdministrationServlet extends HttpServlet {
                     new BigDecimal(champ(req, "frais")), req.getParameter("obligatoires"), req.getParameter("facultatives")));
             case "utilisateurs/creer" -> identites.creer(req.getParameter("login"));
             case "utilisateurs/activer", "utilisateurs/desactiver" ->
-                    identites.activer(id, action.equals("utilisateurs/activer"));
+                    identites.activer(idTexte, action.equals("utilisateurs/activer"));
             case "utilisateurs/attribuer", "utilisateurs/retirer" ->
-                    identites.changerRole(id, Role.valueOf(champ(req, "role")), action.equals("utilisateurs/attribuer"));
+                    identites.changerRole(idTexte, Role.valueOf(champ(req, "role")), action.equals("utilisateurs/attribuer"));
             default -> throw new IllegalArgumentException();
         }
     }

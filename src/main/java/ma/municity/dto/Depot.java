@@ -9,7 +9,7 @@ import java.util.UUID;
 public final class Depot {
     private Depot() {}
 
-    public record Demarche(UUID id, String libelle, String service, int revision,
+    public record Demarche(UUID id, String code, String libelle, String service, int revision,
                            BigDecimal frais, int jours) implements Serializable {}
     public record Annexe(UUID id, String nom, String ville) implements Serializable {}
     public record Citoyen(UUID id, String prenom, String nom, String email) implements Serializable {}

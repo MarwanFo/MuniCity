@@ -65,15 +65,20 @@ public class SecuriteWeb extends HttpFilter {
                 case "/admin" -> "admin.csrf";
                 default -> "portail.csrf";
             };
+            String fourni = "/finances".equals(chemin) ? req.getHeader("X-CSRF-Token") : req.getParameter("csrf");
             if (session == null || !(session.getAttribute(cle) instanceof String token)
-                    || !token.equals(req.getParameter("csrf"))) {
+                    || !token.equals(fourni)) {
                 res.sendError(403);
                 return;
             }
         }
         req.setAttribute("connecte", connecte);
         req.setAttribute("voirDemandes", dossiers);
+        req.setAttribute("regisseur", req.isUserInRole("REGISSEUR"));
         req.setAttribute("citoyen", req.isUserInRole("CITOYEN"));
+        req.setAttribute("instructeur", req.isUserInRole("INSTRUCTEUR"));
+        req.setAttribute("responsable", req.isUserInRole("RESPONSABLE_SERVICE"));
+        req.setAttribute("guichet", req.isUserInRole("AGENT_GUICHET"));
         req.setAttribute("administrateur", req.isUserInRole("ADMIN"));
         if (connecte && !chemin.startsWith("/api/")) {
             HttpSession session = req.getSession();

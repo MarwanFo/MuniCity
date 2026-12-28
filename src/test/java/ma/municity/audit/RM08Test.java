@@ -135,7 +135,7 @@ class RM08Test {
             i.auditer(appel(PieceService.class,"telecharger",piece));
             var historique=appel(ParcoursService.class,"historique","192.0.2.42");
             when(historique.proceed()).thenReturn(List.of(new ParcoursService.Ligne("","document","N",
-                    "confidentiel","DELIVRE",null,null,doc)));
+                    "confidentiel","DELIVRE",null,null,doc,null)));
             i.auditer(historique);
             tx.rollback();
         }

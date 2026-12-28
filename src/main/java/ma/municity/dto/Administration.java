@@ -23,7 +23,7 @@ public final class Administration {
         ADMIN, AGENT_GUICHET, INSTRUCTEUR, TECHNICIEN_VOIRIE, REGISSEUR, RESPONSABLE_SERVICE, CITOYEN
     }
 
-    public record Utilisateur(UUID id, String login, boolean actif, Set<Role> roles) {
+    public record Utilisateur(String id, String login, boolean actif, Set<Role> roles) {
         public Utilisateur {
             roles = Set.copyOf(roles);
         }

@@ -38,6 +38,11 @@ public class CatalogueServlet extends HttpServlet {
             res.sendError(404);
             return;
         }
+        if ("1".equals(req.getParameter("deposer")) && req.getUserPrincipal() == null) {
+            req.getSession().setAttribute("portail.demarcheConnexion", fiche.get().code());
+            res.sendRedirect(req.getContextPath() + "/connexion");
+            return;
+        }
         req.setAttribute("fiche", fiche.get());
         req.getRequestDispatcher("/WEB-INF/demarche.jsp").forward(req, res);
     }

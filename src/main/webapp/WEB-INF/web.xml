@@ -6,7 +6,7 @@
 
     <display-name>MuniCity</display-name>
 
-    <!-- Ordre explicite, y compris pour les requêtes refusées. -->
+    <!-- Ordre explicite, y compris pour les requÃªtes refusÃ©es. -->
     <filter>
         <filter-name>encodage</filter-name>
         <filter-class>ma.municity.filter.Encodage</filter-class>
@@ -28,7 +28,7 @@
     <filter-mapping><filter-name>audit</filter-name><url-pattern>/*</url-pattern></filter-mapping>
     <filter-mapping><filter-name>securite</filter-name><url-pattern>/*</url-pattern></filter-mapping>
     <session-config>
-        <session-timeout>20</session-timeout>
+        <session-timeout>720</session-timeout>
         <cookie-config><http-only>true</http-only></cookie-config>
         <tracking-mode>COOKIE</tracking-mode>
     </session-config>

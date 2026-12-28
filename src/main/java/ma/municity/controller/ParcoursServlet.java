@@ -56,9 +56,10 @@ public class ParcoursServlet extends HttpServlet {
         String ip=req.getRemoteAddr();
         if ("/verifier".equals(req.getServletPath())) {
             res.setHeader("X-Robots-Tag","noindex, nofollow");
-            UUID code=identifiant(req.getParameter("code"));
+            String saisie=req.getParameter("code");
+            UUID code=identifiant(saisie);
             var verification=code==null ? null : service.verifier(code,ip);
-            if (verification==null) res.setStatus(404);
+            if (saisie!=null && verification==null) res.setStatus(404);
             req.setAttribute("verification",verification);
             req.getRequestDispatcher("/WEB-INF/verifier.jsp").forward(req,res);
             return;

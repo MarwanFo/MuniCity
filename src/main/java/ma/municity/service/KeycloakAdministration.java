@@ -37,7 +37,7 @@ public class KeycloakAdministration {
         if (comptes.size() != 1) throw new AdministrationRefusee(404, "Compte introuvable.");
         JsonObject compte = comptes.getJsonObject(0);
         verifierCompte(compte);
-        UUID id = UUID.fromString(compte.getString("id"));
+        String id = identifiantCompte(compte.getString("id"));
         JsonArray droits = appel(jeton, "GET", cheminRoles(id), null).asJsonArray();
         Set<Role> roles = EnumSet.noneOf(Role.class);
         for (Role role : Role.values()) {
@@ -54,12 +54,12 @@ public class KeycloakAdministration {
                 .add("username", nom).add("enabled", false).build());
     }
 
-    public void activer(UUID id, boolean actif) {
+    public void activer(String id, boolean actif) {
         String jeton = autoriserModification(id);
         appel(jeton, "PUT", "/users/" + id, Json.createObjectBuilder().add("enabled", actif).build());
     }
 
-    public void changerRole(UUID id, Role role, boolean attribuer) {
+    public void changerRole(String id, Role role, boolean attribuer) {
         String jeton = autoriserModification(id);
         JsonObject droit = appel(jeton, "GET", "/roles/" + role.name(), null).asJsonObject();
         JsonArray corps = Json.createArrayBuilder().add(Json.createObjectBuilder()
@@ -67,16 +67,17 @@ public class KeycloakAdministration {
         appel(jeton, attribuer ? "POST" : "DELETE", cheminRoles(id), corps);
     }
 
-    private String autoriserModification(UUID id) {
+    private String autoriserModification(String id) {
+        identifiantCompte(id);
         String jeton = jeton();
         JsonObject compte = appel(jeton, "GET", "/users/" + id, null).asJsonObject();
         verifierModification(id, compte, contexte.getCallerPrincipal().getName());
         return jeton;
     }
 
-    static void verifierModification(UUID id, JsonObject compte, String auteur) {
+    static void verifierModification(String id, JsonObject compte, String auteur) {
         verifierCompte(compte);
-        if (id.toString().equalsIgnoreCase(auteur) || compte.getString("username").equalsIgnoreCase(auteur)) {
+        if (id.equalsIgnoreCase(auteur) || compte.getString("username").equalsIgnoreCase(auteur)) {
             throw new AdministrationRefusee(403, "Vous ne pouvez pas modifier votre propre compte.");
         }
     }
@@ -88,8 +89,15 @@ public class KeycloakAdministration {
         }
     }
 
-    private static String cheminRoles(UUID id) {
+    private static String cheminRoles(String id) {
         return "/users/" + id + "/role-mappings/realm";
+    }
+
+    static String identifiantCompte(String id) {
+        if (id == null || !id.matches("[a-zA-Z0-9][a-zA-Z0-9._:-]{0,254}")) {
+            throw new AdministrationRefusee(400, "Identifiant de compte incorrect.");
+        }
+        return id;
     }
 
     static String identifiant(String login) {

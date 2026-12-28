@@ -88,20 +88,21 @@ class AdministrationServletTest {
     void gereRoleDuCompteTrouve() throws Exception {
         post("utilisateurs", "chercher");
         champs.put("login", "agent-test");
-        var compte = new Utilisateur(id, "agent-test", true, Set.of());
+        String compteId = "instructeur-demo";
+        var compte = new Utilisateur(compteId, "agent-test", true, Set.of());
         when(servlet.identites.chercher("agent-test")).thenReturn(compte);
         servlet.service(req, res);
         verify(req).setAttribute("compte", compte);
-        champs.put("id", id.toString());
+        champs.put("id", compteId);
         champs.put("role", "INSTRUCTEUR");
         for (String action : List.of("attribuer", "retirer", "desactiver", "activer")) {
             champs.put("action", action);
             servlet.service(req, res);
         }
-        verify(servlet.identites).changerRole(id, Role.INSTRUCTEUR, true);
-        verify(servlet.identites).changerRole(id, Role.INSTRUCTEUR, false);
-        verify(servlet.identites).activer(id, true);
-        verify(servlet.identites).activer(id, false);
+        verify(servlet.identites).changerRole(compteId, Role.INSTRUCTEUR, true);
+        verify(servlet.identites).changerRole(compteId, Role.INSTRUCTEUR, false);
+        verify(servlet.identites).activer(compteId, true);
+        verify(servlet.identites).activer(compteId, false);
         verify(res, times(4)).sendRedirect("/municity/admin/utilisateurs");
     }
 

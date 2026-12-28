@@ -39,7 +39,12 @@
                     <h2><c:out value="${l.reference()}"/></h2>
                     <div><c:out value="${l.detail()}"/></div>
                     <c:if test="${not empty l.quittance()}">
-                        <strong><fmt:message key="quittance"/> · <c:out value="${l.quittance()}"/></strong>
+                        <c:choose>
+                            <c:when test="${financesDisponibles and l.etat() == 'PAID'}">
+                                <a href="${root}/finances/payments/<c:out value='${l.detail()}'/>/receipt.pdf"><fmt:message key="quittance"/> · <c:out value="${l.quittance()}"/></a>
+                            </c:when>
+                            <c:otherwise><strong><fmt:message key="quittance"/> · <c:out value="${l.quittance()}"/></strong></c:otherwise>
+                        </c:choose>
                     </c:if>
                 </div>
                 <div class="etat">
@@ -49,6 +54,7 @@
                     </c:if>
                     <c:if test="${not empty l.document()}">
                         <a href="${root}/document?id=${l.document()}"><fmt:message key="pdf"/></a>
+                        <a href="${root}/verifier?code=${l.codeVerification()}"><fmt:message key="verifyDocument"/></a>
                     </c:if>
                 </div>
             </article>

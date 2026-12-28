@@ -27,7 +27,7 @@ import java.util.UUID;
 @RolesAllowed({"CITOYEN","AGENT_GUICHET"})
 public class ParcoursService {
     public record Ligne(String date,String categorie,String reference,String detail,String etat,
-                        BigDecimal montant,String quittance,UUID document) {}
+                        BigDecimal montant,String quittance,UUID document,UUID codeVerification) {}
     public record Dossier(String numero,String libelle,UUID document) {}
     public record Fichier(String numero,byte[] contenu) {
         public Fichier {
@@ -88,13 +88,14 @@ public class ParcoursService {
         if (!role("CITOYEN")) return List.of();
         List<?> lignes=sql("""
                 select to_char(p.instant at time zone 'Africa/Casablanca','DD/MM/YYYY HH24:MI'),
-                       p.categorie,p.reference,p.detail,p.etat,p.montant,p.quittance,p.document_id
+                       p.categorie,p.reference,p.detail,p.etat,p.montant,p.quittance,p.document_id,f.reference_qr
                 from parcours_citoyen p join citoyen c on c.id=p.citoyen_id
+                left join document_delivre f on f.id=p.document_id
                 where c.sub_keycloak=?1 order by p.instant desc,p.categorie,p.source_id,p.detail
                 """,sujet()).getResultList();
         audit("HISTORIQUE","personnel",ip,true);
         return lignes.stream().map(x -> (Object[])x).map(r -> new Ligne((String)r[0],(String)r[1],
-                (String)r[2],(String)r[3],(String)r[4],(BigDecimal)r[5],(String)r[6],(UUID)r[7])).toList();
+                (String)r[2],(String)r[3],(String)r[4],(BigDecimal)r[5],(String)r[6],(UUID)r[7],(UUID)r[8])).toList();
     }
 
     private static final String GUICHET = """

@@ -15,8 +15,14 @@
 <body>
 <main class="wrap">
     <section>
-        <strong class="brand">MuniCity</strong>
+        <a class="brand" href="${root}/">MuniCity</a>
+        <h1><fmt:message key="verifyDocument"/></h1>
+        <form method="get" action="${root}/verifier">
+            <label><fmt:message key="documentCode"/><input name="code" maxlength="36" required></label>
+            <button class="bouton"><fmt:message key="verifyDocument"/></button>
+        </form>
         <c:choose>
+            <c:when test="${param.code == null}"></c:when>
             <c:when test="${empty verification}"><h1><fmt:message key="inconnu"/></h1></c:when>
             <c:otherwise>
                 <h1><fmt:message key="valide"/></h1>

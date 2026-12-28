@@ -15,6 +15,21 @@
             <h1><fmt:message key="welcome"/></h1>
             <p><fmt:message key="${connecte ? 'connected' : 'intro'}"/></p>
             <c:choose>
+                <c:when test="${citoyen}">
+                    <a class="bouton" href="${root}/depot"><fmt:message key="deposit"/> →</a>
+                </c:when>
+                <c:when test="${instructeur}">
+                    <a class="bouton" href="${root}/instruction"><fmt:message key="instruction"/> →</a>
+                </c:when>
+                <c:when test="${responsable}">
+                    <a class="bouton" href="${root}/decisions"><fmt:message key="decisions"/> →</a>
+                </c:when>
+                <c:when test="${guichet}">
+                    <a class="bouton" href="${root}/delivrance"><fmt:message key="delivery"/> →</a>
+                </c:when>
+                <c:when test="${regisseur and financesDisponibles}">
+                    <a class="bouton" href="${root}/finances/payments/ui/index.html"><fmt:message key="payments"/> →</a>
+                </c:when>
                 <c:when test="${voirDemandes}">
                     <a class="bouton" href="${root}/demandes"><fmt:message key="cases"/> →</a>
                 </c:when>
