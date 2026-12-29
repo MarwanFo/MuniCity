@@ -20,6 +20,15 @@ public class FinancesServlet extends HttpServlet {
     private static final Pattern DETAIL = Pattern.compile("/(?:payments/[A-Za-z0-9_-]{1,64}/receipt\\.pdf|taxes/notices/[0-9a-fA-F-]{36})");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     @Inject OpenIdContext identity;
+    private final HttpClient transport;
+    private final String gateway;
+
+    public FinancesServlet() { this(HTTP, System.getenv("MUNICITY_GATEWAY_URL")); }
+
+    FinancesServlet(HttpClient transport, String gateway) {
+        this.transport = transport;
+        this.gateway = gateway;
+    }
 
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         forward(req, res, false);
@@ -42,7 +51,7 @@ public class FinancesServlet extends HttpServlet {
         if (!reader || (write && !manager)) { res.sendError(403); return; }
         var access = identity.getAccessToken();
         if (access == null || access.isExpired()) { res.sendError(401); return; }
-        var request = HttpRequest.newBuilder(URI.create(System.getenv("MUNICITY_GATEWAY_URL") + "/api/v1" + path))
+        var request = HttpRequest.newBuilder(URI.create(gateway + "/api/v1" + path))
                 .timeout(Duration.ofSeconds(15)).header("Authorization", "Bearer " + access.getToken());
         if (write) {
             if (!"application/json".equalsIgnoreCase(req.getContentType())) { res.sendError(415); return; }
@@ -53,7 +62,7 @@ public class FinancesServlet extends HttpServlet {
             request.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofByteArray(body));
         }
         try {
-            var reply = HTTP.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
+            var reply = transport.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
             try (var stream = reply.body()) {
                 res.setStatus(reply.statusCode());
                 res.setContentType(reply.headers().firstValue("Content-Type").orElse("application/octet-stream"));
