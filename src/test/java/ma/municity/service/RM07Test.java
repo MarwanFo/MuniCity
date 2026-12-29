@@ -1,10 +1,18 @@
 package ma.municity.service;
 
+import jakarta.jms.DeliveryMode;
+import jakarta.jms.TextMessage;
+import jakarta.json.Json;
+import ma.municity.config.Correlation;
 import ma.municity.model.Annexe;
 import ma.municity.model.Citoyen;
 import ma.municity.model.Creneau;
+import ma.municity.model.Foyer;
 import ma.municity.model.RendezVous;
 import ma.municity.service.ReservationRefusee.Motif;
+import org.apache.activemq.artemis.core.config.impl.ConfigurationImpl;
+import org.apache.activemq.artemis.core.server.embedded.EmbeddedActiveMQ;
+import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory;
 import org.flywaydb.core.Flyway;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
@@ -15,7 +23,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.io.StringReader;
 import java.sql.SQLException;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -23,6 +34,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RM07Test {
@@ -42,13 +54,15 @@ class RM07Test {
         postgres.start();
         Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .locations("classpath:db/migration", "classpath:fixtures")
+                .locations("classpath:db/migration", "classpath:fixtures", "classpath:instruction")
                 .load().migrate();
 
         sessions = new Configuration()
+                .addAnnotatedClass(ma.municity.model.DossierInstruction.class)
                 .addAnnotatedClass(Annexe.class)
                 .addAnnotatedClass(Citoyen.class)
                 .addAnnotatedClass(Creneau.class)
+                .addAnnotatedClass(Foyer.class)
                 .addAnnotatedClass(RendezVous.class)
                 .setProperty("hibernate.connection.url", postgres.getJdbcUrl())
                 .setProperty("hibernate.connection.username", postgres.getUsername())
@@ -67,7 +81,41 @@ class RM07Test {
 
     @BeforeEach
     void viderReservations() throws SQLException {
+        executer("DELETE FROM evenement_sortant");
         executer("DELETE FROM rendez_vous");
+    }
+
+    @Test
+    void disponibilitesEtConfirmationRespectentLeCitoyenConnecte() throws SQLException {
+        UUID reservation = reserver(AMAL, DEUX_PLACES);
+        sessions.inTransaction(em -> {
+            var service = new ReservationService();
+            service.em = em;
+            assertEquals(AMAL, service.citoyenId("test-a"));
+            assertNull(service.citoyenId("inconnu"));
+            assertEquals(DEUX_PLACES, service.creneauReserve(reservation, AMAL));
+            assertNull(service.creneauReserve(reservation, BILAL));
+            var liste = service.creneauxAVenir(AMAL);
+            assertEquals(2, liste.size());
+            assertEquals(UNE_PLACE, liste.getFirst().id());
+            assertEquals("Annexe test", liste.getFirst().getAnnexe());
+            assertEquals("Meknès", liste.getFirst().getVille());
+            assertEquals(LocalTime.of(9, 0), liste.getFirst().debut().atOffset(ZoneOffset.UTC).toLocalTime());
+            assertEquals(LocalTime.of(11, 0), liste.getLast().debut().atOffset(ZoneOffset.UTC).toLocalTime());
+            assertFalse(liste.getFirst().getJour().isBlank());
+            assertEquals(1, liste.getFirst().getRestantes());
+            assertEquals(1, liste.getLast().getRestantes());
+            assertTrue(liste.getLast().isReserve());
+            assertFalse(service.creneauxAVenir(null).getLast().isReserve());
+            assertFalse(service.creneauxAVenir(BILAL).getLast().isReserve());
+        });
+        executer("UPDATE rendez_vous SET statut = 'ANNULE'");
+        sessions.inTransaction(em -> {
+            var service = new ReservationService();
+            service.em = em;
+            assertNull(service.creneauReserve(reservation, AMAL));
+            assertEquals(2, service.creneauxAVenir(AMAL).getLast().getRestantes());
+        });
     }
 
     @Test
@@ -87,7 +135,7 @@ class RM07Test {
                 }
                 premier = pool.submit(() -> tenter(AMAL));
                 second = pool.submit(() -> tenter(BILAL));
-                attendreDeuxTransactionsBloquees();
+                attendreDeuxTransactionsBloquees("creneau");
                 verrou.commit();
             }
 
@@ -108,6 +156,7 @@ class RM07Test {
             assertEquals("RESERVE", lignes.getString("statut"));
             assertFalse(lignes.next());
         }
+        assertEquals(1, nombreEvenements());
     }
 
     @Test
@@ -119,11 +168,106 @@ class RM07Test {
             assertEquals(UUID.fromString("10000000-0000-0000-0000-000000000001"), annexe.getId());
             var service = new ReservationService();
             service.em = em;
+            service.correlation = new Correlation();
             service.reserver(AMAL, UNE_PLACE);
             em.flush();
+            assertEquals(0, nombreEvenements(), "Un autre traitement ne voit rien avant commit.");
             transaction.rollback();
         }
+        assertEquals(0, nombreEvenements());
         assertNotNull(reserver(BILAL, UNE_PLACE));
+    }
+
+    private long nombreEvenements() {
+        return sessions.fromTransaction(em -> em.createNativeQuery(
+                "SELECT count(*) FROM evenement_sortant", Long.class).getSingleResult());
+    }
+
+    @Test
+    void publicationPersistanteApresPanneArtemis() throws Exception {
+        UUID reservation = reserver(AMAL, UNE_PLACE);
+        refuser(BILAL, UNE_PLACE, Motif.CRENEAU_COMPLET);
+        assertEquals(1, nombreEvenements());
+        var publication = new PublicationJms("vm://6", null, null);
+        var broker = new EmbeddedActiveMQ().setConfiguration(new ConfigurationImpl()
+                .setPersistenceEnabled(false).setSecurityEnabled(false)
+                .addAcceptorConfiguration("test", "vm://6"));
+        try {
+            publier(publication); // Broker arrêté, la réservation reste acquise.
+            UUID eventId = sessions.fromTransaction(em -> em.createNativeQuery("""
+                    SELECT id FROM evenement_sortant
+                    WHERE publie_le IS NULL AND tentatives = 1 AND prochaine_tentative > cree_le
+                    """, UUID.class).getSingleResult());
+            broker.start();
+            try (var client = new ActiveMQConnectionFactory("vm://6");
+                 var contexte = client.createContext()) {
+                contexte.setClientID("test-a06");
+                var topic = contexte.createTopic("municity.events");
+                contexte.createDurableConsumer(topic, "reservations").close();
+                executer("UPDATE evenement_sortant SET prochaine_tentative = now()");
+                publier(publication);
+                publier(publication);
+                try (var abonnement = contexte.createDurableConsumer(topic, "reservations")) {
+                    var message = assertInstanceOf(TextMessage.class, abonnement.receive(3000));
+                    assertEquals(DeliveryMode.PERSISTENT, message.getJMSDeliveryMode());
+                    assertEquals("guichet-06", message.getJMSCorrelationID());
+                    try (var lecteur = Json.createReader(new StringReader(message.getText()))) {
+                        var json = lecteur.readObject();
+                        assertEquals(10, json.size());
+                        assertEquals(1, json.getInt("version"));
+                        assertEquals("AppointmentBooked", json.getString("type"));
+                        assertEquals(eventId.toString(), json.getString("eventId"));
+                        assertEquals("guichet-06", json.getString("correlationId"));
+                        assertEquals(reservation.toString(), json.getString("appointmentId"));
+                        assertEquals(AMAL.toString(), json.getString("citizenId"));
+                        assertEquals("amal@example.test", json.getString("recipientEmail"));
+                        assertEquals("10000000-0000-0000-0000-000000000001", json.getString("annexId"));
+                        var debut = sessions.fromTransaction(em -> em.find(Creneau.class, UNE_PLACE).getDebut());
+                        assertEquals(debut.toString(), json.getString("startsAt"));
+                        assertTrue(debut.isAfter(java.time.Instant.parse(json.getString("occurredAt"))));
+                    }
+                    assertNull(abonnement.receive(250));
+                }
+            }
+            sessions.inTransaction(em -> assertEquals(eventId, em.createNativeQuery("""
+                    SELECT id FROM evenement_sortant WHERE publie_le IS NOT NULL AND tentatives = 2
+                    """, UUID.class).getSingleResult()));
+        } finally {
+            publication.fermer();
+            broker.stop();
+        }
+    }
+
+    private void publier(PublicationJms publication) {
+        sessions.inTransaction(em -> {
+            var relais = new RelaisEvenements();
+            relais.em = em;
+            relais.publication = publication;
+            relais.publier();
+        });
+    }
+
+    @Test
+    void repriseDuMemeMessageSiLeMarquageEchoueApresEnvoi() {
+        reserver(AMAL, UNE_PLACE);
+        publier(new PublicationJms(null, null, null));
+        var publication = mock(PublicationJms.class);
+        when(publication.active()).thenReturn(true);
+        when(publication.envoyer(anyString(), anyString())).thenReturn(true);
+        try (var em = sessions.openSession()) {
+            var transaction = em.beginTransaction();
+            var relais = new RelaisEvenements();
+            relais.em = em;
+            relais.publication = publication;
+            relais.publier();
+            publier(publication); // Le second nœud saute la ligne verrouillée.
+            verify(publication).envoyer(anyString(), eq("guichet-06"));
+            transaction.rollback();
+        }
+        publier(publication);
+        var messages = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(publication, times(2)).envoyer(messages.capture(), eq("guichet-06"));
+        assertEquals(messages.getAllValues().getFirst(), messages.getAllValues().getLast());
     }
 
     @Test
@@ -180,11 +324,25 @@ class RM07Test {
         }
     }
 
+    @Test
+    void annexeArchiveeConserveLesRendezVousMaisRefuseLesNouveaux() throws SQLException {
+        UUID ancien = reserver(AMAL, DEUX_PLACES);
+        executer("UPDATE annexe SET active=false WHERE code='TEST'");
+        try {
+            refuser(BILAL, DEUX_PLACES, Motif.CRENEAU_INCONNU);
+            sessions.inTransaction(em -> assertNotNull(em.find(RendezVous.class, ancien)));
+        } finally {
+            executer("UPDATE annexe SET active=true WHERE code='TEST'");
+        }
+    }
+
     private UUID reserver(UUID citoyen, UUID creneau) {
         // Une session et une transaction indépendantes par appel, comme deux clients du service.
         return sessions.fromTransaction(em -> {
             var service = new ReservationService();
             service.em = em;
+            service.correlation = new Correlation();
+            service.correlation.reprendre("guichet-06");
             return service.reserver(citoyen, creneau);
         });
     }
@@ -205,7 +363,43 @@ class RM07Test {
         }
     }
 
-    private void attendreDeuxTransactionsBloquees() throws Exception {
+    @Test
+    void deuxInstructeursPourUnDossier() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2);
+             var verrou = postgres.createConnection("");
+             var stmt = verrou.createStatement()) {
+            verrou.setAutoCommit(false);
+            stmt.execute("select id from demande where numero='MC-1' for update");
+            var a = pool.submit(() -> prendre("sara"));
+            var b = pool.submit(() -> prendre("yassine"));
+            attendreDeuxTransactionsBloquees("demande");
+            verrou.commit();
+            assertNotEquals(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS));
+            try (var lignes = stmt.executeQuery("""
+                    select d.statut,d.version,u.sub_keycloak from demande d join affectation f
+                    on f.demande_id=d.id join agent u on u.id=f.instructeur_id where f.fin is null
+                    """)) {
+                assertTrue(lignes.next());
+                assertEquals("EN_INSTRUCTION", lignes.getString(1));
+                assertEquals(1, lignes.getLong(2));
+                assertEquals(a.get() ? "sara" : "yassine", lignes.getString(3));
+                assertFalse(lignes.next());
+            }
+        }
+    }
+
+    private boolean prendre(String sub) {
+        try {
+            sessions.inTransaction(em -> InstructionTestSupport.agent(em, sub).prendre("MC-1"));
+            return true;
+        } catch (InstructionService.Refus refus) {
+            assertEquals(409, refus.statut);
+            assertEquals("pris", refus.getMessage());
+            return false;
+        }
+    }
+
+    private void attendreDeuxTransactionsBloquees(String table) throws Exception {
         try (var observateur = postgres.createConnection("");
              var requete = observateur.createStatement()) {
             long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -213,8 +407,8 @@ class RM07Test {
                 try (var lignes = requete.executeQuery("""
                         SELECT count(*) FROM pg_stat_activity
                         WHERE datname = current_database() AND wait_event_type = 'Lock'
-                        AND query ILIKE '%creneau%'
-                        """)) {
+                        AND query ILIKE '%%%s%%'
+                        """.formatted(table))) {
                     lignes.next();
                     if (lignes.getInt(1) == 2) {
                         return;
@@ -222,7 +416,7 @@ class RM07Test {
                 }
                 Thread.sleep(20);
             }
-            fail("Les deux transactions n'ont pas attendu le verrou du créneau.");
+            fail("Les deux transactions n'ont pas attendu le verrou sur " + table);
         }
     }
 

@@ -1,0 +1,107 @@
+openapi: 3.0.3
+info:
+  title: MuniCity — Référentiels et pilotage
+  version: 1.0.0
+servers:
+  - url: ./api/v1
+paths:
+  /demarches:
+    get:
+      summary: Lister les démarches publiques actives
+      parameters:
+        - $ref: '#/components/parameters/Correlation'
+      responses:
+        '200':
+          description: Catalogue actualisé chaque minute
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/Correlation'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Demarche'
+        '500':
+          $ref: '#/components/responses/Erreur'
+  /admin/tableau:
+    get:
+      summary: Consulter les indicateurs agrégés du cœur (ADMIN)
+      security:
+        - bearer: []
+      parameters:
+        - $ref: '#/components/parameters/Correlation'
+      responses:
+        '200':
+          description: Dernier instantané disponible
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/Correlation'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tableau'
+        '401':
+          $ref: '#/components/responses/Erreur'
+        '403':
+          $ref: '#/components/responses/Erreur'
+        '500':
+          $ref: '#/components/responses/Erreur'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Correlation:
+      name: X-Correlation-ID
+      in: header
+      schema:
+        type: string
+        pattern: '^[a-zA-Z0-9._:-]{1,128}$'
+  headers:
+    Correlation:
+      description: Identifiant reçu ou généré par le serveur
+      schema:
+        type: string
+  responses:
+    Erreur:
+      description: Identité absente (401), rôle insuffisant (403) ou erreur interne (500)
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/Correlation'
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status, message]
+            properties:
+              status: {type: integer}
+              message: {type: string}
+  schemas:
+    Demarche:
+      type: object
+      required: [code, libelle, codeService, service, delaiJours, fraisMad, obligatoires, facultatives]
+      properties:
+        code: {type: string}
+        libelle: {type: string}
+        codeService: {type: string}
+        service: {type: string}
+        delaiJours: {type: integer}
+        fraisMad: {type: number}
+        gratuite: {type: boolean}
+        obligatoires: {type: array, items: {type: string}}
+        facultatives: {type: array, items: {type: string}}
+    Tableau:
+      type: object
+      required: [demandesParStatut, agentsActifs, interventions, pieces, derogationsEnAttente, evenementsNonPublies]
+      properties:
+        demandesParStatut:
+          type: object
+          additionalProperties: {type: integer, format: int64}
+        agentsActifs: {type: integer, format: int64}
+        interventions: {type: integer, format: int64}
+        pieces: {type: integer, format: int64}
+        derogationsEnAttente: {type: integer, format: int64}
+        evenementsNonPublies: {type: integer, format: int64}

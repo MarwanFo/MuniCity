@@ -6,9 +6,11 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Version;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -20,6 +22,9 @@ public class Creneau {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "annexe_id")
     private Annexe annexe;
+
+    @OneToMany(mappedBy = "creneau")
+    private List<RendezVous> rendezVous;
 
     @Column(nullable = false)
     private Instant debut;

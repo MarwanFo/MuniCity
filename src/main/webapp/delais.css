@@ -1,0 +1,16 @@
+.filtres, .bilan { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.filtres { background: #e0f1e9; border-radius: 16px; padding: 20px; }
+.filtres label { font-weight: 600; }
+.filtres input { font: inherit; accent-color: #086254; }
+.filtres input[name=demarche] { width: 10rem; max-width: 100%; padding: 9px 12px; border: 1px solid #657e75; border-radius: 9px; margin-left: 6px; }
+.filtres input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; }
+.bilan { padding-bottom: 18px; border-bottom: 1px solid #dbe5df; }
+.bilan h2 { margin-right: auto; }
+.etat { display: inline-block; border-radius: 8px; padding: 5px 10px; font-weight: 650; font-size: .92rem; background: #e0f1e9; color: #075b4e; }
+.tard { background: #fcebe7; color: #983523; }
+.jour { background: #fff0cc; color: #714207; }
+@media (max-width: 540px) {
+    .filtres label, .bilan h2, article div { width: 100%; }
+    .filtres input[name=demarche] { display: block; margin: 5px 0 0; width: 100%; }
+    article { gap: 6px; }
+}

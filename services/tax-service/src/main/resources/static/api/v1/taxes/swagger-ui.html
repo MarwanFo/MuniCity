@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>API des taxes · MuniCity</title>
+  <style>
+    body { margin: 3rem auto; padding: 0 1rem; max-width: 60rem; color: #163b42; font: 1rem/1.5 system-ui; }
+    a, strong { color: #006858; }
+    details { padding: 1rem; border-bottom: 1px solid #c8dbd7; }
+    summary { cursor: pointer; overflow-wrap: anywhere; }
+    pre { padding: 1rem; background: #eff7f5; overflow: auto; }
+    input { width: 100%; padding: .7rem; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>MuniCity</strong>
+    <h1>API des taxes</h1>
+    <p>Consultez les opérations ou importez la <a href="./openapi">spécification OpenAPI</a> dans Postman.</p>
+    <label for="search">Filtrer par méthode, chemin ou description</label>
+    <input type="search" id="search">
+    <p role="status">Chargement…</p>
+    <section aria-label="Opérations"></section>
+  </main>
+  <script>
+    const statusLine = document.querySelector('[role=status]');
+    const search = document.querySelector('#search');
+    const section = document.querySelector('section');
+    function filter() {
+      const query = search.value.toLowerCase().trim();
+      let count = 0;
+      for (const row of section.children) {
+        row.hidden = !row.firstElementChild.textContent.toLowerCase().includes(query);
+        if (!row.hidden) count++;
+      }
+      statusLine.textContent = count + ' opération(s)';
+    }
+    async function load() {
+      const response = await fetch('./openapi', {headers: {Accept: 'application/json'}});
+      if (!response.ok) throw new Error();
+      const spec = await response.json();
+      for (const [path, methods] of Object.entries(spec.paths)) {
+        for (const [method, operation] of Object.entries(methods)) {
+          if (!['get','post','put','patch','delete','options','head','trace'].includes(method)) continue;
+          const row = document.createElement('details');
+          const label = document.createElement('summary');
+          label.textContent = method.toUpperCase() + ' ' + path + ' · ' + (operation.summary || '');
+          const body = document.createElement('pre');
+          body.textContent = JSON.stringify(operation, null, 2);
+          row.append(label, body);
+          section.append(row);
+        }
+      }
+      search.addEventListener('input', filter);
+      filter();
+    }
+    load().catch(() => {
+      statusLine.textContent = 'Documentation indisponible. Vérifiez votre session et vos droits.';
+    });
+  </script>
+</body>
+</html>

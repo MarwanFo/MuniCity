@@ -1,0 +1,61 @@
+name: Livraison GHCR
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Vérifier le tag Docker et son appartenance à main
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[A-Za-z0-9_.-]{1,127}$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+
+  controles:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  publication:
+    needs: controles
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images-${{ github.sha }}
+          path: images
+      - name: Publier chaque image contrôlée avec sa version et son SHA
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          test -s images/municity-core.tar
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          for archive in images/*.tar; do
+            name=$(basename "$archive" .tar)
+            [[ "$name" =~ ^municity-[a-z0-9-]+$ ]]
+            image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$name"
+            docker load --input "$archive"
+            for tag in "$GITHUB_REF_NAME" "$GITHUB_SHA"; do
+              docker tag "$name:ci" "$image:$tag"
+              docker push "$image:$tag"
+              echo "- $image:$tag" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done

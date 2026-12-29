@@ -3,6 +3,7 @@ package ma.municity.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Version;
 
 import java.util.UUID;
 
@@ -26,6 +27,16 @@ public class Annexe {
 
     @Column(name = "code_postal", nullable = false, length = 10)
     private String codePostal;
+
+    @Column(nullable = false)
+    private boolean active;
+
+    @Version
+    private long version;
+
+    public boolean isActive() {
+        return active;
+    }
 
     protected Annexe() {
     }

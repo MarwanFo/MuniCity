@@ -1,0 +1,45 @@
+* { box-sizing: border-box; }
+body { background: #f6f8f5; color: #183d37; font: 16px/1.55 "Segoe UI", sans-serif; margin: 0; }
+.wrap { width: min(1000px, 92%); margin: auto; }
+header { background: white; border-bottom: 1px solid #dbe5df; }
+.bar, .brand, .outils, .langues, nav, .hero, article, .info { display: flex; align-items: center; gap: 18px; }
+.bar, .hero, article { justify-content: space-between; }
+.bar { min-height: 76px; }
+a { text-underline-offset: 4px; color: #086254; font-weight: 650; }
+.brand { font-size: 1.35rem; gap: 10px; text-decoration: none; }
+.langues { padding: 3px; gap: 2px; border: 1px solid #dbe5df; border-radius: 10px; }
+.langues a { font-size: .85rem; text-decoration: none; padding: 4px 8px; border-radius: 7px; }
+.langues a[aria-current=true] { background: #e0f1e9; }
+nav { flex-wrap: wrap; gap: 0 24px; }
+nav a { border-bottom: 3px solid transparent; padding: 10px 0; text-decoration: none; }
+nav a[aria-current=true], nav a:hover { border-color: #086254; }
+.bouton, button { display: inline-block; text-decoration: none; font: inherit; font-weight: 650; padding: 10px 18px; color: white; background: #086254; border: none; border-radius: 10px; cursor: pointer; }
+button { background: #e0f1e9; color: #075b4e; }
+.bouton:hover, button:hover { background: #054c42; color: white; }
+:focus-visible { outline: 3px solid #b9501b; outline-offset: 4px; }
+main { padding: 32px 0 60px; }
+.hero { background: #e0f1e9; border-radius: 22px; padding: 42px; }
+.hero div { max-width: 520px; }
+.hero img { width: 36%; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.65rem); line-height: 1.15; margin: 12px 0 18px; letter-spacing: -.035em; }
+h2 { font-size: 1.22rem; margin: 4px 0; }
+small { font-weight: 650; color: #086254; letter-spacing: .04em; }
+p { color: #46625a; margin: 5px 0; }
+.hero p { margin: 0 0 24px; font-size: 1.1rem; }
+section { background: white; border: 1px solid #dbe5df; padding: 24px 30px; margin-top: 22px; border-radius: 16px; }
+.info { align-items: flex-start; }
+.info svg { flex-shrink: 0; margin-top: 4px; color: #086254; }
+article { padding: 18px 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+article + article { border-top: 1px solid #dbe5df; }
+article div { min-width: 0; }
+@media(max-width: 760px) {
+    .hero { padding: 26px; flex-direction: column; align-items: start; }
+    .hero img { width: 70%; margin: auto; }
+    .outils, .bar { gap: 8px; flex-wrap: wrap; }
+    .bar { padding: 12px 0; }
+    nav { gap: 0 14px; font-size: .9rem; }
+    .bar .bouton, button { padding: 8px 10px; font-size: .88rem; }
+    section { padding: 18px; }
+    .brand { font-size: 1.12rem; gap: 6px; }
+    .langues a { padding: 4px; }
+}

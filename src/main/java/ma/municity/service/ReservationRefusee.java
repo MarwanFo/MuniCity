@@ -6,7 +6,8 @@ import jakarta.ejb.ApplicationException;
 public class ReservationRefusee extends RuntimeException {
 
     public enum Motif {
-        CITOYEN_INCONNU, CRENEAU_INCONNU, CRENEAU_COMMENCE, DEJA_RESERVE, CRENEAU_COMPLET
+        CITOYEN_INCONNU, CRENEAU_INCONNU, CRENEAU_COMMENCE, DEJA_RESERVE, CRENEAU_COMPLET,
+        QUOTA_ATTEINT, SUSPENSION
     }
 
     private final Motif motif;

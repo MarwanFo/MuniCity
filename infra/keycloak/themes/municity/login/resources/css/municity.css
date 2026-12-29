@@ -1,0 +1,157 @@
+/* MuniCity Keycloak login theme — basé sur DESIGN_SYSTEM.md (référence A05) */
+:root {
+  --mc-page: #f6f8f5;
+  --mc-surface: #ffffff;
+  --mc-ink: #183d37;
+  --mc-muted: #536b66;
+  --mc-border: #dbe5df;
+  --mc-brand: #075b4e;
+  --mc-primary: #086254;
+  --mc-hover: #034b40;
+  --mc-link: #066251;
+  --mc-hero: #e0f1e9;
+  --mc-focus: #b9501b;
+  --mc-error-bg: #ffebe6;
+  --mc-error-fg: #922c17;
+  --mc-error-border: #c04025;
+  --mc-success-bg: #dcf4e9;
+  --mc-success-border: #087858;
+  --mc-warn-bg: #fff2d8;
+  --mc-warn-border: #bd792c;
+}
+
+.login-pf body,
+body {
+  background: var(--mc-page);
+  color: var(--mc-ink);
+  font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+}
+
+#kc-header-wrapper {
+  padding: 28px 0 12px;
+  color: var(--mc-brand);
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  text-transform: none;
+}
+
+.mc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mc-brand);
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.card-pf {
+  background: var(--mc-surface);
+  border: 1px solid var(--mc-border);
+  border-radius: 16px;
+  box-shadow: none;
+  padding: 28px 32px;
+  max-width: 460px;
+}
+
+#kc-page-title {
+  color: var(--mc-ink);
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 18px;
+}
+
+label,
+.control-label {
+  color: var(--mc-ink);
+  font-weight: 650;
+  font-size: 0.94rem;
+}
+
+.form-control {
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--mc-muted);
+  border-radius: 10px;
+  background: var(--mc-surface);
+  color: var(--mc-ink);
+  box-shadow: none;
+  font: inherit;
+}
+
+.form-control:focus,
+.form-control:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--mc-focus);
+  outline-offset: 4px;
+  border-color: var(--mc-primary);
+  box-shadow: none;
+}
+
+.btn-primary,
+#kc-login {
+  width: 100%;
+  min-height: 46px;
+  padding: 13px 24px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--mc-primary);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  background-image: none;
+  box-shadow: none;
+}
+
+.btn-primary:hover,
+#kc-login:hover {
+  background: var(--mc-hover);
+}
+
+a {
+  color: var(--mc-link);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.alert {
+  border: 0;
+  border-left: 4px solid var(--mc-warn-border);
+  border-radius: 8px;
+  background: var(--mc-warn-bg);
+  color: var(--mc-ink);
+  padding: 15px 20px;
+  box-shadow: none;
+}
+
+.alert-error {
+  border-left-color: var(--mc-error-border);
+  background: var(--mc-error-bg);
+  color: var(--mc-error-fg);
+}
+
+.alert-success {
+  border-left-color: var(--mc-success-border);
+  background: var(--mc-success-bg);
+  color: var(--mc-ink);
+}
+
+@media (max-width: 760px) {
+  .card-pf {
+    border-radius: 16px;
+    padding: 22px 18px;
+    margin: 0 12px;
+  }
+}
+
+@media (max-width: 430px) {
+  #kc-page-title {
+    font-size: 1.25rem;
+  }
+}
+

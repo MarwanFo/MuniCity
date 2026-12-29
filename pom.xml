@@ -18,14 +18,58 @@
         <flyway.version>11.20.3</flyway.version>
         <postgresql.version>42.7.15</postgresql.version>
         <surefire.version>3.5.4</surefire.version>
+        <artemis.version>2.58.0</artemis.version>
     </properties>
 
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.netty</groupId>
+                <artifactId>netty-bom</artifactId>
+                <version>4.1.142.Final</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>2.21.10</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
+        <!-- Le WAR embarque le client Artemis. WildFly fournit l'API JMS. -->
+        <dependency>
+            <groupId>org.apache.artemis</groupId>
+            <artifactId>artemis-jakarta-client</artifactId>
+            <version>${artemis.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.jms</groupId>
+            <artifactId>jakarta.jms-api</artifactId>
+            <version>3.1.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.artemis</groupId>
+            <artifactId>artemis-jakarta-server</artifactId>
+            <version>${artemis.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>jakarta.platform</groupId>
             <artifactId>jakarta.jakartaee-api</artifactId>
             <version>10.0.0</version>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>8.0.3.Final</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.eclipse.microprofile.health</groupId>
@@ -50,6 +94,11 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.8</version>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>5.14.5</version>
@@ -67,11 +116,22 @@
             <version>2.0.5</version>
             <scope>test</scope>
         </dependency>
-        <!-- Même fournisseur JPA que WildFly 38. Le serveur fournit sa propre copie. -->
+        <!-- Même fournisseur JPA que WildFly 41. Le serveur fournit sa propre copie. -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
-            <version>6.6.31.Final</version>
+            <version>6.6.54.Final</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.4</version>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.parsson</groupId>
+            <artifactId>parsson</artifactId>
+            <version>1.1.7</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -118,7 +178,11 @@
                 <version>${surefire.version}</version>
                 <configuration>
                     <excludes>
+                        <exclude>**/RM01Test.java</exclude>
                         <exclude>**/RM07Test.java</exclude>
+                        <exclude>**/RM02Test.java</exclude>
+                        <exclude>**/RM06Test.java</exclude>
+                        <exclude>**/RM08Test.java</exclude>
                     </excludes>
                 </configuration>
             </plugin>
@@ -138,7 +202,11 @@
                                 <include>**/IT*.java</include>
                                 <include>**/*IT.java</include>
                                 <include>**/*ITCase.java</include>
+                                <include>**/RM01Test.java</include>
                                 <include>**/RM07Test.java</include>
+                                <include>**/RM02Test.java</include>
+                                <include>**/RM06Test.java</include>
+                                <include>**/RM08Test.java</include>
                             </includes>
                         </configuration>
                     </execution>
@@ -193,4 +261,29 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>oidc</id>
+            <activation>
+                <property><name>oidc</name><value>true</value></property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.6.1</version>
+                        <executions>
+                            <execution>
+                                <id>connexion-keycloak</id>
+                                <phase>generate-sources</phase>
+                                <goals><goal>add-source</goal></goals>
+                                <configuration><sources><source>src/main/oidc</source></sources></configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

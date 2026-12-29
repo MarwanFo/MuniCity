@@ -1,0 +1,15 @@
+# Configuration centralisée chargée dans Consul KV sous : municity/gateway/data
+spring:
+  cloud:
+    gateway:
+      default-filters:
+        - PreserveHostHeader
+municity:
+  gateway:
+    rate-limit:
+      enabled: false
+      requests-per-minute: 100
+    security:
+      propagate-authorization: true
+      correlation-header: X-Correlation-ID
+

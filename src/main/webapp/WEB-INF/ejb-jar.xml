@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ejb-jar xmlns="https://jakarta.ee/xml/ns/jakartaee" version="4.0">
+    <interceptors>
+        <interceptor>
+            <interceptor-class>ma.municity.audit.IntercepteurAudit</interceptor-class>
+        </interceptor>
+    </interceptors>
+    <assembly-descriptor>
+        <interceptor-binding>
+            <ejb-name>*</ejb-name>
+            <interceptor-class>ma.municity.audit.IntercepteurAudit</interceptor-class>
+        </interceptor-binding>
+    </assembly-descriptor>
+</ejb-jar>
