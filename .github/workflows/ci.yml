@@ -44,6 +44,8 @@ jobs:
           grep -q '^SF:services/' target/ci/ui.lcov
 
       - name: Vérifier la configuration SonarCloud
+        # Le plan SonarCloud du projet accepte l'analyse des PR, pas celle des branches secondaires.
+        if: github.event_name == 'pull_request'
         id: config
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -56,6 +58,7 @@ jobs:
           fi
 
       - name: SonarCloud et attente du Quality Gate
+        if: github.event_name == 'pull_request'
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
