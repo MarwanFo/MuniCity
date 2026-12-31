@@ -65,6 +65,11 @@
           <queue name="municity.notifications"/>
         </anycast>
       </address>
+      <address name="municity.reports">
+        <anycast>
+          <queue name="municity.reports"/>
+        </anycast>
+      </address>
     </addresses>
 
   </core>

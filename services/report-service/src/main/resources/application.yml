@@ -1,0 +1,36 @@
+server:
+  port: ${REPORT_SERVICE_PORT:8094}
+spring:
+  application:
+    name: report-service
+  datasource:
+    url: ${REPORT_DB_URL:jdbc:postgresql://postgres-reports:5432/municity_reports}
+    username: ${REPORT_DB_USER:municity_report}
+    password: ${REPORT_DB_PASSWORD:change-me}
+  flyway:
+    enabled: true
+  mail:
+    host: ${REPORT_SMTP_HOST:localhost}
+    port: ${REPORT_SMTP_PORT:1025}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  cloud:
+    consul:
+      enabled: ${CONSUL_ENABLED:true}
+      host: ${CONSUL_HOST:consul}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:true}
+        register: ${CONSUL_ENABLED:true}
+        prefer-ip-address: true
+        health-check-path: /actuator/health
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+springdoc:
+  api-docs:
+    path: /api/v1/reports/openapi

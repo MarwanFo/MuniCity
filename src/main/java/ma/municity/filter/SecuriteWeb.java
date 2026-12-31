@@ -39,7 +39,7 @@ public class SecuriteWeb extends HttpFilter {
         boolean connecte = req.getUserPrincipal() != null;
         boolean dossiers = DOSSIERS.stream().anyMatch(req::isUserInRole);
         boolean prive = switch (chemin) {
-            case "/admin", "/mon-compte", "/rendez-vous", "/demandes", "/api/v1/demandes", "/deconnexion" -> true;
+            case "/admin", "/mon-compte", "/rendez-vous", "/demandes", "/api/v1/demandes", "/deconnexion", "/signalements" -> true;
             default -> false;
         };
         if (prive || connecte) res.setHeader("Cache-Control", "no-store");
@@ -50,6 +50,7 @@ public class SecuriteWeb extends HttpFilter {
         boolean permis = switch (chemin) {
             case "/admin" -> req.isUserInRole("ADMIN");
             case "/mon-compte", "/rendez-vous" -> req.isUserInRole("CITOYEN");
+            case "/signalements" -> req.isUserInRole("CITOYEN") || req.isUserInRole("TECHNICIEN_VOIRIE") || req.isUserInRole("ADMIN");
             case "/demandes", "/api/v1/demandes" -> dossiers;
             default -> true;
         };
@@ -65,7 +66,7 @@ public class SecuriteWeb extends HttpFilter {
                 case "/admin" -> "admin.csrf";
                 default -> "portail.csrf";
             };
-            String fourni = "/finances".equals(chemin) ? req.getHeader("X-CSRF-Token") : req.getParameter("csrf");
+            String fourni = Set.of("/finances", "/signalements").contains(chemin) ? req.getHeader("X-CSRF-Token") : req.getParameter("csrf");
             if (session == null || !(session.getAttribute(cle) instanceof String token)
                     || !token.equals(fourni)) {
                 res.sendError(403);
@@ -80,6 +81,7 @@ public class SecuriteWeb extends HttpFilter {
         req.setAttribute("responsable", req.isUserInRole("RESPONSABLE_SERVICE"));
         req.setAttribute("guichet", req.isUserInRole("AGENT_GUICHET"));
         req.setAttribute("administrateur", req.isUserInRole("ADMIN"));
+        req.setAttribute("technicienVoirie", req.isUserInRole("TECHNICIEN_VOIRIE"));
         if (connecte && !chemin.startsWith("/api/")) {
             HttpSession session = req.getSession();
             if (session.getAttribute("portail.csrf") == null) {

@@ -58,6 +58,7 @@
         <c:if test="${responsable or instructeur}"><a href="${root}/completude"><fmt:message key="completeness"/></a></c:if>
         <c:if test="${financesDisponibles and (citoyen or regisseur or administrateur or responsable or instructeur)}"><a href="${root}/finances/taxes/ui/index.html"><fmt:message key="taxes"/></a></c:if>
         <c:if test="${financesDisponibles and (citoyen or regisseur or administrateur)}"><a href="${root}/finances/payments/ui/index.html"><fmt:message key="payments"/></a></c:if>
+        <c:if test="${signalementsDisponibles and (citoyen or technicienVoirie or administrateur)}"><a href="${root}/signalements/ui/index.html"><fmt:message key="reports"/></a></c:if>
         <a href="${root}/verifier"><fmt:message key="verifyDocument"/></a>
     </nav>
 </header>

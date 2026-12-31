@@ -20,6 +20,7 @@ public class PortailListener implements ServletContextListener {
         app.setAttribute("compteDisponible", chemins.contains("/mon-compte"));
         app.setAttribute("reservationDisponible", chemins.contains("/rendez-vous"));
         app.setAttribute("financesDisponibles", chemins.contains("/finances/*") && System.getenv("MUNICITY_GATEWAY_URL") != null);
+        app.setAttribute("signalementsDisponibles", chemins.contains("/signalements/*") && System.getenv("MUNICITY_GATEWAY_URL") != null);
         app.setAttribute("adminDisponible", chemins.contains("/admin/*"));
     }
 }

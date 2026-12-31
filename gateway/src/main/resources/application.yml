@@ -66,6 +66,11 @@ spring:
               predicates:
                 - Path=/api/v1/payments/**
 
+            - id: report-service
+              uri: ${REPORT_ROUTE_URI:lb://report-service}
+              predicates:
+                - Path=/api/v1/reports/**
+
             # Microservice Notifications (B05 / B06 / B16)
             - id: notification-service
               uri: ${NOTIFICATION_ROUTE_URI:lb://notification-service}
