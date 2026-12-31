@@ -7,11 +7,14 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
 @Component
 public class UrgentAlertService {
+    private static final Logger LOG = LoggerFactory.getLogger(UrgentAlertService.class);
     private final JdbcTemplate db;
     private final JavaMailSender mail;
     private final String manager, onCall;
@@ -37,6 +40,7 @@ public class UrgentAlertService {
                 mail.send(message);
                 db.update("UPDATE report_alert SET sent_at=now() WHERE report_id=? AND sent_at IS NULL", id);
             } catch (MailException e) {
+                LOG.warn("Urgent report email failed; alert will be retried", e);
                 return; // Retry while preserving the pending alert.
             }
         }

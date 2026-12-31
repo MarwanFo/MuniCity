@@ -10,11 +10,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
 @Component
 public class ReportQueue {
+    private static final Logger LOG = LoggerFactory.getLogger(ReportQueue.class);
     private static final String QUEUE = "municity.reports";
     private final JdbcTemplate db;
     private final ReportPriorityService priority;
@@ -42,6 +45,7 @@ public class ReportQueue {
             }
         } catch (JMSRuntimeException e) {
             // The outbox row remains pending and is retried by the next scheduled run.
+            LOG.warn("Report queue publication failed; pending outbox entries will be retried", e);
         }
     }
 
@@ -58,9 +62,11 @@ public class ReportQueue {
                 message.acknowledge();
             } catch (RuntimeException | JMSException failure) {
                 jms.recover(); // Artemis retries then routes repeatedly failing messages to DLQ.
+                LOG.warn("Report queue processing failed; message will be retried", failure);
             }
         } catch (JMSRuntimeException e) {
             // Broker reconnection is attempted on the next run.
+            LOG.warn("Report queue connection failed; reconnecting on next run", e);
         }
     }
 }
