@@ -24,6 +24,7 @@ for (const db of ['core','notifications','taxes','payments','reports']) {
 chownSync('/broker-data', 1001, 1001);
 chownSync('/kc-data', 1000, 1000);
 env('broker', { ARTEMIS_PASSWORD: secret('artemis') }, 1001);
+env('report', { REPORT_JMS_PASSWORD: secret('artemis') });
 env('notification', { NOTIFICATION_DB_PASSWORD: secret('notifications'), ARTEMIS_PASSWORD: secret('artemis') });
 env('grafana', { GF_SECURITY_ADMIN_PASSWORD: secret('grafana') }, 472);
 env('core', {

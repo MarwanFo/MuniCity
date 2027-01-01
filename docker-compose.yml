@@ -47,6 +47,7 @@ services:
       - auth-db-reports:/db-reports
       - auth-keycloak:/keycloak
       - auth-broker:/broker
+      - auth-report:/report
       - auth-notification:/notification
       - auth-core:/core
       - auth-grafana:/grafana
@@ -284,9 +285,9 @@ services:
       REPORT_ONCALL_EMAIL: voirie-astreinte@example.invalid
     volumes:
       - auth-db-reports:/run/db:ro
-      - auth-broker:/run/broker:ro
+      - auth-report:/run/report:ro
       - report-photos:/var/lib/municity/reports
-    entrypoint: ["sh", "-ec", "export REPORT_DB_PASSWORD=$$(cat /run/db/password) REPORT_JMS_PASSWORD=$$(cat /run/broker/password); exec java -jar /app/report-service.jar"]
+    entrypoint: ["sh", "-ec", "export REPORT_DB_PASSWORD=$$(cat /run/db/password); . /run/report/env; exec java -jar /app/report-service.jar"]
     networks: [backend, data]
     healthcheck:
       <<: *check
@@ -393,6 +394,7 @@ volumes:
   auth-db-reports:
   auth-keycloak:
   auth-broker:
+  auth-report:
   auth-core:
   auth-notification:
   auth-grafana:
