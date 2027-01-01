@@ -60,6 +60,25 @@ services:
       retries: 5
       start_period: 10s
 
+  postgres-reports:
+    image: postgres:16-alpine
+    container_name: municity-prod-postgres-reports
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${REPORT_DB_NAME:-municity_reports}
+      POSTGRES_USER: ${REPORT_DB_USER:-municity_report}
+      POSTGRES_PASSWORD: ${REPORT_DB_PASSWORD:?REPORT_DB_PASSWORD must be set}
+    volumes:
+      - prod_postgres_reports_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${REPORT_DB_USER:-municity_report} -d ${REPORT_DB_NAME:-municity_reports}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   artemis-init:
     image: alpine:3.20
     container_name: municity-prod-artemis-init
@@ -205,6 +224,44 @@ services:
       retries: 5
       start_period: 30s
 
+  report-service:
+    image: ghcr.io/${GHCR_OWNER:-marwanfo}/municity-report-service:${MUNICITY_VERSION:-0.1.0}
+    container_name: municity-prod-report-service
+    restart: unless-stopped
+    environment:
+      REPORT_DB_URL: jdbc:postgresql://postgres-reports:5432/${REPORT_DB_NAME:-municity_reports}
+      REPORT_DB_USER: ${REPORT_DB_USER:-municity_report}
+      REPORT_DB_PASSWORD: ${REPORT_DB_PASSWORD:?REPORT_DB_PASSWORD must be set}
+      REPORT_JMS_URL: tcp://artemis:61616
+      REPORT_JMS_USER: ${ARTEMIS_USER:-municity-broker}
+      REPORT_JMS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set}
+      REPORT_SMTP_HOST: mailhog
+      REPORT_MANAGER_EMAIL: ${REPORT_MANAGER_EMAIL:-voirie-responsable@example.invalid}
+      REPORT_ONCALL_EMAIL: ${REPORT_ONCALL_EMAIL:-voirie-astreinte@example.invalid}
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      CONSUL_PORT: "8500"
+    depends_on:
+      postgres-reports:
+        condition: service_healthy
+      artemis:
+        condition: service_healthy
+      mailhog:
+        condition: service_healthy
+      consul:
+        condition: service_healthy
+    volumes:
+      - prod_report_photos:/var/lib/municity/reports
+    networks:
+      - backend
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8094/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
   core:
     image: ghcr.io/${GHCR_OWNER:-marwanfo}/municity-core:${MUNICITY_VERSION:-0.1.0}
     container_name: municity-prod-core
@@ -216,6 +273,7 @@ services:
       MUNICITY_JMS_URL: tcp://artemis:61616
       MUNICITY_JMS_USER: ${ARTEMIS_USER:-municity-broker}
       MUNICITY_JMS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set}
+      MUNICITY_GATEWAY_URL: http://gateway:8090
     depends_on:
       postgres-core:
         condition: service_healthy
@@ -246,6 +304,7 @@ services:
       KEYCLOAK_ISSUER_URI: http://127.0.0.1:${KEYCLOAK_PORT:-8180}/realms/municity
       CORE_ROUTE_URI: http://core:8080
       TAX_ROUTE_URI: lb://tax-service
+      REPORT_ROUTE_URI: lb://report-service
       PAYMENT_ROUTE_URI: lb://payment-service
       NOTIFICATION_ROUTE_URI: lb://notification-service
     ports:
@@ -258,6 +317,8 @@ services:
       core:
         condition: service_healthy
       tax-service:
+        condition: service_healthy
+      report-service:
         condition: service_healthy
     networks:
       - frontend
@@ -281,6 +342,8 @@ volumes:
   prod_postgres_core_data:
   prod_postgres_notifications_data:
   prod_postgres_taxes_data:
+  prod_postgres_reports_data:
+  prod_report_photos:
   prod_artemis_data:
   prod_consul_data:
 
