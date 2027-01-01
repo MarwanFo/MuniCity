@@ -326,6 +326,7 @@ services:
       SPRING_CLOUD_CONSUL_DISCOVERY_HOSTNAME: gateway
       SPRING_CLOUD_CONSUL_DISCOVERY_INSTANCEID: gateway-local
       CORE_ROUTE_URI: http://127.0.0.1:8080
+      CORE_WS_URI: ws://127.0.0.1:8080
       NOTIFICATION_ROUTE_URI: http://notification-service:8080
       NOTIFICATION_WS_URI: ws://notification-service:8080
     healthcheck:

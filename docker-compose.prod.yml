@@ -303,6 +303,7 @@ services:
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/municity/protocol/openid-connect/certs
       KEYCLOAK_ISSUER_URI: http://127.0.0.1:${KEYCLOAK_PORT:-8180}/realms/municity
       CORE_ROUTE_URI: http://core:8080
+      CORE_WS_URI: ws://core:8080
       TAX_ROUTE_URI: lb://tax-service
       REPORT_ROUTE_URI: lb://report-service
       PAYMENT_ROUTE_URI: lb://payment-service
