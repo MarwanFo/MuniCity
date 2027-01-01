@@ -71,5 +71,5 @@ document.querySelector('#report-form').addEventListener('submit', async event =>
   } catch (error) { show(error.message, true); }
   finally { button.disabled = false; }
 });
-refresh();
-if (staff) window.setInterval(refresh, 10000);
+void refresh();
+if (staff) window.setInterval(() => { void refresh(); }, 10000);

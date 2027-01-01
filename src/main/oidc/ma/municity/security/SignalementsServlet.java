@@ -17,6 +17,15 @@ public class SignalementsServlet extends HttpServlet {
     private static final Pattern ASSET = Pattern.compile("/ui/(?:index\\.html|reports\\.js)");
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     @Inject OpenIdContext identity;
+    private final HttpClient transport;
+    private final String gateway;
+
+    public SignalementsServlet() { this(HTTP, System.getenv("MUNICITY_GATEWAY_URL")); }
+
+    SignalementsServlet(HttpClient transport, String gateway) {
+        this.transport = transport;
+        this.gateway = gateway;
+    }
 
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException { forward(req, res, false); }
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException { forward(req, res, true); }
@@ -36,7 +45,7 @@ public class SignalementsServlet extends HttpServlet {
         }
         var token = identity.getAccessToken();
         if (token == null || token.isExpired()) { res.sendError(401); return; }
-        var upstream = HttpRequest.newBuilder(URI.create(System.getenv("MUNICITY_GATEWAY_URL") + "/api/v1/reports" + (path.equals("/") ? "" : path)))
+        var upstream = HttpRequest.newBuilder(URI.create(gateway + "/api/v1/reports" + (path.equals("/") ? "" : path)))
                 .timeout(Duration.ofSeconds(25)).header("Authorization", "Bearer " + token.getToken());
         if (write) {
             String type = req.getContentType();
@@ -48,7 +57,7 @@ public class SignalementsServlet extends HttpServlet {
             upstream.header("Content-Type", type).POST(HttpRequest.BodyPublishers.ofByteArray(data));
         }
         try {
-            var reply = HTTP.send(upstream.build(), HttpResponse.BodyHandlers.ofInputStream());
+            var reply = transport.send(upstream.build(), HttpResponse.BodyHandlers.ofInputStream());
             try (var body = reply.body()) {
                 res.setStatus(reply.statusCode());
                 res.setContentType(reply.headers().firstValue("Content-Type").orElse("application/octet-stream"));

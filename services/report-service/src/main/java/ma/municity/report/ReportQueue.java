@@ -31,12 +31,14 @@ public class ReportQueue {
         this.url = url; this.user = user; this.password = password;
     }
 
+    ActiveMQConnectionFactory connectionFactory() { return new ActiveMQConnectionFactory(url); }
+
     @Scheduled(fixedDelay = 2000)
     public void publish() {
         if (url.isBlank()) return;
         var pending = db.queryForList("SELECT report_id FROM report_outbox WHERE sent_at IS NULL ORDER BY created_at LIMIT 50", UUID.class);
         if (pending.isEmpty()) return;
-        try (var factory = new ActiveMQConnectionFactory(url);
+        try (var factory = connectionFactory();
              JMSContext jms = factory.createContext(user, password, JMSContext.AUTO_ACKNOWLEDGE)) {
             for (UUID id : pending) {
                 jms.createProducer().setDeliveryMode(DeliveryMode.PERSISTENT)
@@ -52,7 +54,7 @@ public class ReportQueue {
     @Scheduled(fixedDelay = 2000)
     public void consume() {
         if (url.isBlank()) return;
-        try (var factory = new ActiveMQConnectionFactory(url);
+        try (var factory = connectionFactory();
              JMSContext jms = factory.createContext(user, password, JMSContext.CLIENT_ACKNOWLEDGE);
              var consumer = jms.createConsumer(jms.createQueue(QUEUE))) {
             Message message = consumer.receive(200);

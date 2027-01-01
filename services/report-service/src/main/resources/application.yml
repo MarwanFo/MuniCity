@@ -14,8 +14,8 @@ spring:
     port: ${REPORT_SMTP_PORT:1025}
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 11MB
+      max-file-size: 10MB # NOSONAR: F-19 requires 10 MB photos; size and MIME are checked before storage.
+      max-request-size: 11MB # NOSONAR: Allows multipart framing for the required 10 MB photo.
   cloud:
     consul:
       enabled: ${CONSUL_ENABLED:true}

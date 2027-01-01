@@ -66,6 +66,29 @@ test('signalements submits a positioned report and shows its status', async t =>
   assert.match(ui.el('reports').textContent, /SIGNALE/);
 });
 
+test('signalements shows priority and lets a technician qualify a report', async t => {
+  const dir = 'services/report-service/src/main/resources/static/api/v1/reports/ui/';
+  const html = fs.readFileSync(dir + 'index.html', 'utf8').replace('</head>',
+    '<meta name="portal-base" content="/municity/signalements"><meta name="portal-csrf" content="csrf"><meta name="portal-staff" content="true"></head>');
+  let status = 'SIGNALE';
+  const ui = page(t, dir + 'reports.js', html, async (url, req) => {
+    if (req.method === 'POST') {
+      assert.match(url, /\/qualify$/);
+      status = 'QUALIFIE';
+      return Response.json({status});
+    }
+    return Response.json([{id:'r-2', category:'VOIRIE', description:'Chaussée effondrée',
+      status, priority:'URGENTE', latitude:33, longitude:-5, hasPhoto:true}]);
+  });
+  await settle();
+  assert.equal(ui.el('new').hidden, true);
+  assert.match(ui.el('reports').textContent, /Urgent/);
+  assert.equal(ui.el('reports').querySelector('a').getAttribute('href'), '/municity/signalements/r-2/photo');
+  await ui.click('#reports button');
+  assert.equal(status, 'QUALIFIE');
+  assert.match(ui.el('reports').textContent, /QUALIFIE/);
+});
+
 test('payments validate fields, retain the retry key after an outage and link the issued receipt', async t => {
   const posts = [];
   const receipt = {paymentId:'ref/24', receiptNumber:'Q-1', referenceId:'AV-1', amount:12, method:'CASH', status:'PAID'};
