@@ -1,0 +1,12 @@
+{
+  "sub": "550e8400-e29b-41d4-a716-446655440042",
+  "aud": ["municity-core", "municity-api"],
+  "citizenId": "cit-42",
+  "email": "citoyen@example.test",
+  "email_verified": true,
+  "realm_access": {
+    "roles": ["CITOYEN"]
+  },
+  "exp": 1791200000
+}
+

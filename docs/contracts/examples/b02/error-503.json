@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-10-08T10:22:00+01:00",
+  "status": 503,
+  "error": "SERVICE_UNAVAILABLE",
+  "message": "Le service fiscal est momentanément indisponible. Veuillez réessayer.",
+  "correlationId": "demo-503",
+  "path": "/api/v1/taxpayers/cit-42/eligibility"
+}
+

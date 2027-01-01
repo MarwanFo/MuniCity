@@ -1,0 +1,12 @@
+{
+  "paymentId": "pay-1001",
+  "referenceId": "avis-2026-0042",
+  "citizenId": "cit-42",
+  "amount": 250.00,
+  "currency": "MAD",
+  "method": "CARD_SIMULATED",
+  "status": "PAID",
+  "receiptNumber": "QUIT-2026-000101",
+  "paidAt": "2026-10-08T11:00:00+01:00"
+}
+

@@ -1,0 +1,44 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f8f5; color: #183d37; font: 16px/1.5 "Segoe UI", sans-serif; }
+.wrap { width: min(1000px, 92%); margin: auto; }
+main { padding-bottom: 48px; }
+header { background: white; border-bottom: 1px solid #dbe5df; }
+.row, .brand, nav, .choix { display: flex; align-items: center; gap: 12px; }
+.row { flex-wrap: wrap; justify-content: space-between; }
+header .row { min-height: 72px; }
+a { color: #086254; text-decoration: none; font-weight: 700; }
+.brand { font-size: 1.35rem; gap: 10px; }
+nav { gap: 3px; border: 1px solid #dbe5df; padding: 3px; border-radius: 10px; }
+nav a { font-size: .86rem; padding: 5px 10px; border-radius: 7px; text-transform: uppercase; }
+nav a[aria-current=true], .hero, .badge { background: #e0f1e9; }
+.hero { margin: 26px 0; padding: 18px 32px; border-radius: 22px; flex-wrap: nowrap; }
+.hero img { width: 222px; height: 144px; }
+h1, h2 { line-height: 1.2; margin: 6px 0; letter-spacing: -.035em; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.42rem); }
+p { margin: 4px 0; color: #506b63; }
+small { color: #086254; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+section { background: white; padding: 26px 32px; border: 1px solid #dbe5df; border-radius: 20px; overflow-wrap: anywhere; }
+ul { list-style: none; padding: 0; margin: 18px 0 22px; border-bottom: 1px solid #dbe5df; }
+li { border-top: 1px solid #dbe5df; padding: 15px 0; }
+li p, .badge { font-size: .9rem; }
+.badge { padding: 6px 12px; border-radius: 24px; font-weight: 650; }
+.facultative { background: #eef2ef; color: #50645e; }
+.reserve, aside { background: #fff2d7; color: #744500; }
+.absente, .expiree, .bloque, [role=alert] { background: #fcebe7; color: #983523; }
+aside, [role=alert] { padding: 14px 20px; margin-bottom: 16px; border-radius: 12px; }
+label { font-weight: 650; }
+.choix { margin-bottom: 20px; }
+textarea, select, button { font: inherit; border-radius: 10px; padding: 10px 15px; }
+textarea, select { background: white; color: inherit; min-width: 0; border: 1px solid #95afa6; }
+textarea { display: block; width: 100%; margin: 12px 0 18px; resize: vertical; }
+button { color: white; background: #086254; border: 0; font-weight: 650; cursor: pointer; }
+button:hover { background: #054c41; }
+:focus-visible { outline: 3px solid #148877; outline-offset: 3px; }
+@media (max-width: 680px) {
+    .hero img { display: none; }
+    .hero, section { padding: 20px; }
+    .choix { flex-wrap: wrap; }
+    .choix label { width: 100%; }
+    select { flex: 1; }
+    form[method=post] button { width: 100%; }
+}

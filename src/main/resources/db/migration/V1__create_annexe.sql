@@ -1,0 +1,8 @@
+CREATE TABLE annexe (
+    id UUID PRIMARY KEY,
+    code VARCHAR(32) NOT NULL UNIQUE,
+    nom VARCHAR(160) NOT NULL,
+    rue VARCHAR(255) NOT NULL,
+    ville VARCHAR(100) NOT NULL,
+    code_postal VARCHAR(10) NOT NULL
+);

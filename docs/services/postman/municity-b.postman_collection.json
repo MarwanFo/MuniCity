@@ -1,0 +1,111 @@
+{
+  "info": {
+    "_postman_id": "b1900000-0000-4000-8000-000000000019",
+    "name": "MuniCity — Services B (Gateway, Taxes, Paiements, Notifications, SOAP)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gatewayUrl", "value": "http://127.0.0.1:8090" },
+    { "key": "soapUrl", "value": "http://127.0.0.1:8095" },
+    { "key": "token", "value": "" },
+    { "key": "paymentId", "value": "pay-1001" }
+  ],
+  "item": [
+    {
+      "name": "Taxes · Éligibilité fiscale (B02/B09/B10)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "X-Correlation-ID", "value": "postman-tax-001" }
+        ],
+        "url": "{{gatewayUrl}}/api/v1/taxpayers/cit-42/eligibility"
+      }
+    },
+    {
+      "name": "Taxes · Historique contribuable (F-18)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gatewayUrl}}/api/v1/taxpayers/cit-42/history"
+      }
+    },
+    {
+      "name": "Taxes · OpenAPI JSON (B09)",
+      "request": {
+        "method": "GET",
+        "url": "{{gatewayUrl}}/api/v1/taxes/openapi"
+      }
+    },
+    {
+      "name": "Exonérations · Calcul RM-03 (B13)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"referenceId\": \"demo-soap-01\",\n  \"citizenId\": \"cit-42\",\n  \"householdId\": \"foy-42\",\n  \"fiscalYear\": 2026,\n  \"baseAmountMad\": 400.00\n}"
+        },
+        "url": "{{gatewayUrl}}/api/v1/payments/exemptions/calculate"
+      }
+    },
+    {
+      "name": "Paiements · Encaisser avec Idempotency-Key (B14)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "postman-pay-001" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"referenceId\": \"AVIS-2026-0042\",\n  \"citizenId\": \"cit-42\",\n  \"method\": \"CASH\",\n  \"currency\": \"MAD\"\n}"
+        },
+        "url": "{{gatewayUrl}}/api/v1/payments"
+      }
+    },
+    {
+      "name": "Paiements · Quittance PDF (B14)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gatewayUrl}}/api/v1/payments/{{paymentId}}/receipt.pdf"
+      }
+    },
+    {
+      "name": "Paiements · Rapprochement journalier (B15)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gatewayUrl}}/api/v1/payments/reconciliation"
+      }
+    },
+    {
+      "name": "Notifications · Historique paginé (B16)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{gatewayUrl}}/api/v1/notifications?page=0&size=10"
+      }
+    },
+    {
+      "name": "Registre National · WSDL SOAP (B12)",
+      "request": {
+        "method": "GET",
+        "url": "{{soapUrl}}/ws/registry?wsdl"
+      }
+    }
+  ]
+}

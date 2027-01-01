@@ -1,0 +1,11 @@
+{
+  "paymentId": "pay-1002",
+  "referenceId": "avis-2026-0099",
+  "citizenId": "cit-42",
+  "amount": 150.00,
+  "currency": "MAD",
+  "method": "CARD_SIMULATED",
+  "status": "EN_ATTENTE_REGISTRE_NATIONAL",
+  "receiptNumber": null,
+  "paidAt": null
+}

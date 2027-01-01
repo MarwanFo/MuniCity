@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
+      NVD_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Cœur Jakarta EE
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Tester les contrôles CI
+        run: python3 -B -m unittest discover -s .github/ci -v
+
+      - name: Compiler et vérifier tous les modules, les contrats et JaCoCo
+        id: verify
+        run: python3 .github/ci/pipeline.py verify
+
+      - name: Tester les interfaces et produire la couverture JavaScript
+        run: |
+          npm ci --prefix .github/ci/ui --ignore-scripts --no-audit --no-fund
+          node --experimental-test-coverage --test-coverage-include='services/**/src/main/**/*.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=target/ci/ui.lcov --test .github/ci/ui/interfaces.test.cjs
+          grep -q '^SF:services/' target/ci/ui.lcov
+
+      - name: Vérifier la configuration SonarCloud
+        # Le plan SonarCloud du projet accepte l'analyse des PR, pas celle des branches secondaires.
+        if: github.event_name == 'pull_request'
+        id: config
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          PROJECT: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          if [[ -z "$SONAR_TOKEN" || -z "$ORGANIZATION" || -z "$PROJECT" ]]; then
+            echo "::error::Configurer SONAR_TOKEN, SONAR_ORGANIZATION et SONAR_PROJECT_KEY. Analyse impossible."
+            exit 1
+          fi
+
+      - name: SonarCloud et attente du Quality Gate
+        if: github.event_name == 'pull_request'
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+        with:
+          args: >
+            -Dproject.settings=target/ci/sonar.properties
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+
+      # Même si un contrôle échoue, collecter les autres résultats du même build.
+      - name: Clé quotidienne de la base OWASP
+        if: "!cancelled() && steps.verify.outcome == 'success'"
+        id: day
+        run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: "!cancelled() && steps.day.outcome == 'success'"
+        with:
+          path: ~/.cache/municity/owasp
+          key: dependency-check-13.1.0-${{ steps.day.outputs.utc }}
+          restore-keys: dependency-check-13.1.0-
+
+      - name: OWASP Dependency-Check sur tous les modules
+        if: "!cancelled() && steps.verify.outcome == 'success'"
+        timeout-minutes: 45
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: python3 .github/ci/pipeline.py dependencies
+
+      - name: Construire les images et contrôler les vulnérabilités critiques avec Trivy
+        if: "!cancelled() && steps.verify.outcome == 'success'"
+        run: python3 .github/ci/pipeline.py images
+
+      - name: Vérifier le déploiement WildFly sur une base vierge
+        if: "!cancelled() && steps.verify.outcome == 'success'"
+        timeout-minutes: 6
+        run: bash .github/ci/smoke.sh
+
+      - name: Conserver les rapports même en cas d'échec
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-core
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+            **/target/site/jacoco/
+            **/target/dependency-check-report.*
+            target/ci/trivy-*.json
+            .scannerwork/report-task.txt
+
+      - name: Transmettre uniquement les images vérifiées au job de livraison
+        if: success() && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images-${{ github.sha }}
+          path: target/ci/images/*.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

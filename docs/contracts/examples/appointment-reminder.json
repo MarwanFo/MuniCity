@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "AppointmentReminder",
+  "eventId": "00000000-0000-4000-8000-000000000005",
+  "occurredAt": "2035-10-07T09:00:00Z",
+  "correlationId": "00000000-0000-4000-8000-000000000005",
+  "appointmentId": "rdv-17",
+  "citizenId": "cit-42",
+  "recipientEmail": "amal@example.test",
+  "annexId": "ann-1",
+  "startsAt": "2035-10-08T09:00:00Z"
+}

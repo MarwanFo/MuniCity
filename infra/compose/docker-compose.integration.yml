@@ -1,0 +1,83 @@
+# Intégration B06 — Cœur A03/A06 + notification-service + MailHog
+# À utiliser avec le docker-compose.yml de B03 :
+#   docker compose -f docker-compose.yml -f infra/compose/docker-compose.integration.yml up -d --build
+# (À fusionner dans le docker-compose.yml racine après fusion de B03 et B05 dans develop.)
+
+services:
+  postgres-notifications:
+    image: postgres:16-alpine
+    container_name: municity-postgres-notifications
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NOTIFICATION_DB_NAME:-municity_notifications}
+      POSTGRES_USER: ${NOTIFICATION_DB_USER:-municity_notif}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set in .env}
+    volumes:
+      - postgres_notifications_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NOTIFICATION_DB_USER:-municity_notif} -d ${NOTIFICATION_DB_NAME:-municity_notifications}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  notification-service:
+    build:
+      context: ../../services/notification-service
+      dockerfile: Dockerfile
+    container_name: municity-notification-service
+    restart: unless-stopped
+    environment:
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres-notifications:5432/${NOTIFICATION_DB_NAME:-municity_notifications}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-municity_notif}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set in .env}
+      ARTEMIS_HOST: artemis
+      ARTEMIS_PORT: "61616"
+      ARTEMIS_USER: ${ARTEMIS_USER:-municity-broker}
+      ARTEMIS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set in .env}
+      SMTP_HOST: ${MAILHOG_SMTP_HOST:-mailhog}
+      SMTP_PORT: ${MAILHOG_SMTP_PORT:-1025}
+      SMTP_FROM: ${SMTP_FROM:-noreply@municity.local}
+      SMTP_TIMEOUT_MS: "5000"
+    depends_on:
+      postgres-notifications:
+        condition: service_healthy
+      artemis:
+        condition: service_healthy
+      mailhog:
+        condition: service_healthy
+    networks:
+      - backend
+      - data
+
+  core:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: municity-core
+    restart: unless-stopped
+    environment:
+      MUNICITY_DB_URL: jdbc:postgresql://postgres-core:5432/${POSTGRES_DB:-municity}
+      MUNICITY_DB_USER: ${POSTGRES_USER:-municity}
+      MUNICITY_DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      MUNICITY_JMS_URL: ${ARTEMIS_BROKER_URL:-tcp://artemis:61616}
+      MUNICITY_JMS_USER: ${ARTEMIS_USER:-municity-broker}
+      MUNICITY_JMS_PASSWORD: ${ARTEMIS_PASSWORD:?ARTEMIS_PASSWORD must be set in .env}
+    ports:
+      - "127.0.0.1:${CORE_PORT:-8081}:8080"
+    depends_on:
+      postgres-core:
+        condition: service_healthy
+      artemis:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+      - data
+
+volumes:
+  postgres_notifications_data:
