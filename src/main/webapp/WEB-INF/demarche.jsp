@@ -9,9 +9,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><c:out value="${fiche.libelle}"/> · MuniCity</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/catalogue.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/navigation.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/design-system.css">
 </head>
 <body>
-<mc:enteteCatalogue/>
+<mc:navigation/>
 <main class="wrap">
     <a class="back" href="${pageContext.request.contextPath}/demarches"><span aria-hidden="true">←</span> Toutes les démarches</a>
     <section class="summary">
@@ -51,5 +53,6 @@
         </c:choose>
     </section>
 </main>
+<mc:footer/>
 </body>
 </html>

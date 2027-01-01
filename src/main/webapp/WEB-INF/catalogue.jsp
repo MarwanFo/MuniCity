@@ -9,9 +9,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Catalogue des démarches · MuniCity</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/catalogue.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/navigation.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/design-system.css">
 </head>
 <body>
-<mc:enteteCatalogue/>
+<mc:navigation/>
 <main class="wrap">
     <section class="intro">
         <div>
@@ -64,5 +66,6 @@
         </c:otherwise>
     </c:choose>
 </main>
+<mc:footer/>
 </body>
 </html>

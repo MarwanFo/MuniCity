@@ -10,6 +10,6 @@ import java.io.IOException;
 public class AccueilServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException, ServletException {
-        req.getRequestDispatcher("/WEB-INF/accueil.jsp").forward(req, res);
+        req.getRequestDispatcher("/WEB-INF/accueil-react.jsp").forward(req, res);
     }
 }

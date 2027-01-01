@@ -37,7 +37,7 @@ class DemandesServletTest {
         when(req.getServletPath()).thenReturn("/demandes");
         var jsp = mock(RequestDispatcher.class);
         when(req.getRequestDispatcher("/WEB-INF/demandes.jsp")).thenReturn(jsp);
-        when(req.getRequestDispatcher("/WEB-INF/accueil.jsp")).thenReturn(jsp);
+        when(req.getRequestDispatcher("/WEB-INF/accueil-react.jsp")).thenReturn(jsp);
         servlet.doGet(req, res);
         verify(req).setAttribute("demandes", liste);
         new AccueilServlet().doGet(req, res);

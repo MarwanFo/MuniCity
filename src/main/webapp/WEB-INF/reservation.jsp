@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" session="false" %>
+<%@ taglib prefix="mc" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <!doctype html>
 <html lang="fr">
@@ -7,20 +8,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Rendez-vous au guichet · MuniCity</title>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/reservation.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/navigation.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/design-system.css">
 </head>
 <body>
-<header>
-    <div class="wrap bar">
-        <a class="brand" href="${pageContext.request.contextPath}/">
-            <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-                <rect width="36" height="36" rx="10" fill="#086254"/>
-                <path d="M7 28V13l11-7 11 7v15h-5V17l-6-4-6 4v11zm9 0v-8l2-1.5 2 1.5v8" fill="white"/>
-            </svg>
-            MuniCity
-        </a>
-        <span>Portail citoyen</span>
-    </div>
-</header>
+<mc:navigation/>
 <main class="wrap">
     <section class="intro">
         <div>
@@ -94,5 +86,6 @@
         </c:otherwise>
     </c:choose>
 </main>
+<mc:footer/>
 </body>
 </html>

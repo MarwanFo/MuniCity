@@ -1,0 +1,108 @@
+.mc-header {
+    background: #fff;
+    border-bottom: 1px solid #dbe5df;
+    color: #075b4e;
+}
+
+.mc-header .mc-header-inner {
+    box-sizing: border-box;
+    width: min(1500px, 92%);
+    margin: 0 auto;
+}
+
+.mc-header .mc-top {
+    display: flex;
+    min-height: 82px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.mc-header .mc-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: #075b4e;
+    font-size: 1.4rem;
+    font-weight: 750;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.mc-header .mc-tools,
+.mc-header .mc-languages {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.mc-header .mc-languages {
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid #dbe5df;
+    border-radius: 12px;
+}
+
+.mc-header .mc-languages a {
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: #075b4e;
+    font-size: .9rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.mc-header .mc-languages a[aria-current="true"] {
+    background: #e0f1e9;
+}
+
+.mc-header .mc-logout-form { margin: 0; padding: 0; border: 0; }
+.mc-header .mc-account-action {
+    display: inline-block;
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: #e0f1e9;
+    color: #075b4e;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.mc-header .mc-nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    padding: 6px 0 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.mc-header .mc-nav a {
+    display: inline-block;
+    padding: 14px 0;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #075b4e;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-decoration: none;
+    text-transform: none;
+    white-space: nowrap;
+}
+
+.mc-header .mc-nav a[aria-current="true"],
+.mc-header .mc-nav a:hover { border-bottom-color: #086254; }
+
+@media (max-width: 760px) {
+    .mc-header .mc-top { min-height: 68px; flex-wrap: wrap; padding: 10px 0; }
+    .mc-header .mc-logo { font-size: 1.2rem; }
+    .mc-header .mc-account-action { padding: 9px 12px; }
+    .mc-header .mc-nav { flex-wrap: nowrap; overflow-x: auto; gap: 20px; scrollbar-width: thin; }
+    .mc-header .mc-nav a { padding: 12px 0; }
+}

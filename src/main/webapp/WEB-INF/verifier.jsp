@@ -1,4 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
+<%@ taglib prefix="mc" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <fmt:setLocale value="${requestScope.lang}"/>
@@ -11,11 +12,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MuniCity · <fmt:message key="document"/></title>
     <link rel="stylesheet" href="${root}/portail.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/navigation.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/design-system.css">
 </head>
 <body>
+<mc:navigation/>
 <main class="wrap">
-    <section>
-        <a class="brand" href="${root}/">MuniCity</a>
+    <section class="verification-card">
         <h1><fmt:message key="verifyDocument"/></h1>
         <form method="get" action="${root}/verifier">
             <label><fmt:message key="documentCode"/><input name="code" maxlength="36" required></label>
@@ -33,5 +36,6 @@
         </c:choose>
     </section>
 </main>
+<mc:footer/>
 </body>
 </html>
