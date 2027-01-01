@@ -44,6 +44,7 @@ services:
       - auth-db-notifications:/db-notifications
       - auth-db-payments:/db-payments
       - auth-db-taxes:/db-taxes
+      - auth-db-reports:/db-reports
       - auth-keycloak:/keycloak
       - auth-broker:/broker
       - auth-notification:/notification
@@ -89,6 +90,16 @@ services:
     volumes:
       - auth-db-taxes:/auth:ro
       - pg-taxes:/var/lib/postgresql/data
+
+  postgres-reports:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: municity_report
+      POSTGRES_DB: municity_reports
+      POSTGRES_PASSWORD_FILE: /auth/password
+    volumes:
+      - auth-db-reports:/auth:ro
+      - pg-reports:/var/lib/postgresql/data
 
   artemis:
     image: apache/activemq-artemis:2.37.0-alpine
@@ -207,15 +218,18 @@ services:
       core: *ready
       tax-service: *ready
       payment-service: *ready
+      report-service: *ready
     networks: [data]
     volumes:
       - auth-db-core:/auth:ro
       - ./infra/local/seed.sql:/seed.sql:ro
       - auth-db-taxes:/tax-auth:ro
       - auth-db-payments:/pay-auth:ro
+      - auth-db-reports:/report-auth:ro
       - ./infra/demo/seed-taxes.sql:/taxes.sql:ro
       - ./infra/local/identites.sql:/identites.sql:ro
       - ./infra/demo/seed-payments.sql:/payments.sql:ro
+      - ./infra/demo/seed-reports.sql:/reports.sql:ro
     command:
       - sh
       - -ec
@@ -223,6 +237,7 @@ services:
         PGPASSWORD=$$(cat /auth/password) psql -h postgres-core -U municity -d municity -v ON_ERROR_STOP=1 -f /seed.sql
         PGPASSWORD=$$(cat /tax-auth/password) psql -1 -h postgres-taxes -U municity_tax -d municity_taxes -v ON_ERROR_STOP=1 -f /taxes.sql -f /identites.sql
         PGPASSWORD=$$(cat /pay-auth/password) psql -1 -h postgres-payments -U municity_pay -d municity_payments -v ON_ERROR_STOP=1 -f /payments.sql
+        PGPASSWORD=$$(cat /report-auth/password) psql -1 -h postgres-reports -U municity_report -d municity_reports -v ON_ERROR_STOP=1 -f /reports.sql
 
   registry-simulator:
     build: ./services/registry-simulator
@@ -250,6 +265,32 @@ services:
     healthcheck:
       <<: *check
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8091/actuator/health"]
+
+  report-service:
+    build: ./services/report-service
+    depends_on:
+      postgres-reports: *ready
+      consul: *ready
+      artemis: *ready
+      mailhog: *ready
+    environment:
+      <<: *spring
+      SPRING_CLOUD_CONSUL_DISCOVERY_HOSTNAME: report-service
+      SPRING_CLOUD_CONSUL_DISCOVERY_INSTANCEID: report-service-local
+      REPORT_JMS_URL: tcp://artemis:61616
+      REPORT_JMS_USER: municity-broker
+      REPORT_SMTP_HOST: mailhog
+      REPORT_MANAGER_EMAIL: voirie-responsable@example.invalid
+      REPORT_ONCALL_EMAIL: voirie-astreinte@example.invalid
+    volumes:
+      - auth-db-reports:/run/db:ro
+      - auth-broker:/run/broker:ro
+      - report-photos:/var/lib/municity/reports
+    entrypoint: ["sh", "-ec", "export REPORT_DB_PASSWORD=$$(cat /run/db/password) REPORT_JMS_PASSWORD=$$(cat /run/broker/password); exec java -jar /app/report-service.jar"]
+    networks: [backend, data]
+    healthcheck:
+      <<: *check
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8094/actuator/health"]
 
   payment-service:
     build: ./services/payment-service
@@ -279,6 +320,7 @@ services:
       notification-service: *ready
       tax-service: *ready
       payment-service: *ready
+      report-service: *ready
     environment:
       <<: *spring
       SPRING_CLOUD_CONSUL_DISCOVERY_HOSTNAME: gateway
@@ -347,6 +389,7 @@ volumes:
   auth-db-notifications:
   auth-db-taxes:
   auth-db-payments:
+  auth-db-reports:
   auth-keycloak:
   auth-broker:
   auth-core:
@@ -356,7 +399,9 @@ volumes:
   pg-notifications:
   pg-taxes:
   pg-payments:
+  pg-reports:
   identity-data:
   pieces:
+  report-photos:
   prometheus-data:
   grafana-data:

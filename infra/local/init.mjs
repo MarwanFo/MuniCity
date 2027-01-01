@@ -15,7 +15,7 @@ function env(service, vars, uid) {
   save('/' + service + '/env', Object.entries(vars).map(([key,value]) =>
     'export ' + key + '=' + value).join('\n') + '\n', uid);
 }
-for (const db of ['core','notifications','taxes','payments']) {
+for (const db of ['core','notifications','taxes','payments','reports']) {
   const password = '/db-' + db + '/password';
   save(password, secret(db), 1000);
   // Le volume est propre à cette base et à son client, avec des UID distincts.

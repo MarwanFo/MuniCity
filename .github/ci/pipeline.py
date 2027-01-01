@@ -58,6 +58,8 @@ SUREFIRE_INTEGRATION = {
                                           "returnsKnownAndUnknownHouseholdsOverSoap"),
     Path("services/tax-service"): ("ma.municity.tax.TaxServiceIntegrationTest",
                                    "annualEmissionIsUniquePerAssetAndYearAndOtherHouseholdCannotReadIt"),
+    Path("services/report-service"): ("ma.municity.report.ReportFlowTest",
+                                      "citizenSubmitsAndTechnicianProcessesWithOwnershipChecks"),
 }
 
 

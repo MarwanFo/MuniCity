@@ -34,6 +34,61 @@ function service(t, module, route, handler) {
   return page(t, dir + route + '.js', fs.readFileSync(dir + 'index.html', 'utf8'), handler);
 }
 
+test('signalements submits a positioned report and shows its status', async t => {
+  const originalFormData = global.FormData;
+  global.FormData = class {
+    constructor(form) {
+      this.values = new Map(Array.from(form.elements).filter(el => el.name).map(el => [el.name, el.value]));
+    }
+    get(name) { return this.values.get(name); }
+    has(name) { return this.values.has(name); }
+  };
+  t.after(() => { global.FormData = originalFormData; });
+  const dir = 'services/report-service/src/main/resources/static/api/v1/reports/ui/';
+  const html = fs.readFileSync(dir + 'index.html', 'utf8').replace('</head>',
+    '<meta name="portal-base" content="/municity/signalements"><meta name="portal-csrf" content="csrf"><meta name="portal-staff" content="false"></head>');
+  const created = [];
+  const ui = page(t, dir + 'reports.js', html, async (url, req) => {
+    assert.equal(req.headers['X-CSRF-Token'], 'csrf');
+    if (req.method === 'POST') {
+      const report = {id:'r-1', ...JSON.parse(req.body), status:'SIGNALE', priority:'NORMALE', hasPhoto:false};
+      created.push(report);
+      return Response.json(report, {status:201});
+    }
+    return Response.json(created);
+  });
+  await settle();
+  ui.el('report-form').querySelector('[name="description"]').value = 'Trou dans la route';
+  ui.el('report-form').querySelector('[name="latitude"]').value = '33.89';
+  ui.el('report-form').querySelector('[name="longitude"]').value = '-5.55';
+  await ui.submit('report-form');
+  assert.equal(created[0].latitude, 33.89);
+  assert.match(ui.el('reports').textContent, /SIGNALE/);
+});
+
+test('signalements shows priority and lets a technician qualify a report', async t => {
+  const dir = 'services/report-service/src/main/resources/static/api/v1/reports/ui/';
+  const html = fs.readFileSync(dir + 'index.html', 'utf8').replace('</head>',
+    '<meta name="portal-base" content="/municity/signalements"><meta name="portal-csrf" content="csrf"><meta name="portal-staff" content="true"></head>');
+  let status = 'SIGNALE';
+  const ui = page(t, dir + 'reports.js', html, async (url, req) => {
+    if (req.method === 'POST') {
+      assert.match(url, /\/qualify$/);
+      status = 'QUALIFIE';
+      return Response.json({status});
+    }
+    return Response.json([{id:'r-2', category:'VOIRIE', description:'Chaussée effondrée',
+      status, priority:'URGENTE', latitude:33, longitude:-5, hasPhoto:true}]);
+  });
+  await settle();
+  assert.equal(ui.el('new').hidden, true);
+  assert.match(ui.el('reports').textContent, /Urgent/);
+  assert.equal(ui.el('reports').querySelector('a').getAttribute('href'), '/municity/signalements/r-2/photo');
+  await ui.click('#reports button');
+  assert.equal(status, 'QUALIFIE');
+  assert.match(ui.el('reports').textContent, /QUALIFIE/);
+});
+
 test('payments validate fields, retain the retry key after an outage and link the issued receipt', async t => {
   const posts = [];
   const receipt = {paymentId:'ref/24', receiptNumber:'Q-1', referenceId:'AV-1', amount:12, method:'CASH', status:'PAID'};
