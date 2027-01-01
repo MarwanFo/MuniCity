@@ -3,6 +3,8 @@ package ma.municity.security;
 import jakarta.security.enterprise.identitystore.openid.OpenIdContext;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.ReadListener;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -115,5 +118,54 @@ class SignalementsServletTest {
         when(servlet.identity.getAccessToken().isExpired()).thenReturn(true);
         servlet.doGet(request, response);
         verify(response).sendError(401);
+    }
+
+    @Test
+    void citizenPostForwardsJsonAndRejectsUnsupportedMedia() throws Exception {
+        when(request.isUserInRole("CITOYEN")).thenReturn(true);
+        when(request.getPathInfo()).thenReturn("/");
+        when(request.getContentType()).thenReturn("text/plain");
+        servlet.doPost(request, response);
+        verify(response).sendError(415);
+        clearInvocations(response);
+
+        when(request.getContentType()).thenReturn("application/json");
+        byte[] json = "{\"category\":\"VOIRIE\"}".getBytes(StandardCharsets.UTF_8);
+        when(request.getInputStream()).thenReturn(new ServletInputStream() {
+            private final ByteArrayInputStream body = new ByteArrayInputStream(json);
+            public int read() { return body.read(); }
+            public boolean isFinished() { return body.available() == 0; }
+            public boolean isReady() { return true; }
+            public void setReadListener(ReadListener listener) { }
+        });
+        @SuppressWarnings("unchecked") HttpResponse<java.io.InputStream> upstream = mock(HttpResponse.class);
+        when(upstream.statusCode()).thenReturn(201);
+        when(upstream.body()).thenReturn(new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8)));
+        when(upstream.headers()).thenReturn(java.net.http.HttpHeaders.of(Map.of("Content-Type", List.of("application/json")), (a,b) -> true));
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<java.io.InputStream>>any()))
+                .thenReturn(upstream);
+        var output = new ByteArrayOutputStream();
+        when(response.getOutputStream()).thenReturn(new ServletOutputStream() {
+            public void write(int value) { output.write(value); }
+            public boolean isReady() { return true; }
+            public void setWriteListener(WriteListener listener) { }
+        });
+        servlet.doPost(request, response);
+        verify(response).setStatus(201);
+        assertEquals("{}", output.toString(StandardCharsets.UTF_8));
+        var sent = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http).send(sent.capture(), any());
+        assertEquals("POST", sent.getValue().method());
+        assertEquals("application/json", sent.getValue().headers().firstValue("Content-Type").orElseThrow());
+    }
+
+    @Test
+    void gatewayNetworkFailureReturnsBadGateway() throws Exception {
+        when(request.isUserInRole("CITOYEN")).thenReturn(true);
+        when(request.getPathInfo()).thenReturn("/");
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<java.io.InputStream>>any()))
+                .thenThrow(new IOException("offline"));
+        servlet.doGet(request, response);
+        verify(response).sendError(502);
     }
 }
