@@ -59,4 +59,25 @@ class ReportQueueTest {
         order.verify(priority).classify(id);
         order.verify(message).acknowledge();
     }
+
+    @Test
+    void invalidQueueMessageIsRetriedForDeadLetterHandling() throws Exception {
+        JdbcTemplate db = mock(JdbcTemplate.class);
+        ReportPriorityService priority = mock(ReportPriorityService.class);
+        ActiveMQConnectionFactory factory = mock(ActiveMQConnectionFactory.class);
+        JMSContext jms = mock(JMSContext.class);
+        Queue destination = mock(Queue.class);
+        JMSConsumer consumer = mock(JMSConsumer.class);
+        Message message = mock(Message.class);
+        when(factory.createContext(eq("broker"), eq("secret"), eq(JMSContext.CLIENT_ACKNOWLEDGE))).thenReturn(jms);
+        when(jms.createQueue("municity.reports")).thenReturn(destination);
+        when(jms.createConsumer(destination)).thenReturn(consumer);
+        when(consumer.receive(200)).thenReturn(message);
+        when(message.getBody(String.class)).thenReturn("invalid-uuid");
+        ReportQueue queue = spy(new ReportQueue(db, priority, "tcp://localhost:61616", "broker", "secret"));
+        doReturn(factory).when(queue).connectionFactory();
+        queue.consume();
+        verify(jms).recover();
+        verify(message, never()).acknowledge();
+    }
 }
