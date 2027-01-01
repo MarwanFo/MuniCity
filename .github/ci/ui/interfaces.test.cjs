@@ -89,6 +89,27 @@ test('signalements shows priority and lets a technician qualify a report', async
   assert.match(ui.el('reports').textContent, /QUALIFIE/);
 });
 
+test('signalements refreshes the staff list when an urgent WebSocket alert arrives', async t => {
+  const previous = global.WebSocket;
+  class Socket {
+    constructor(url) { this.url = url; this.handlers = {}; Socket.last = this; }
+    addEventListener(type, handler) { this.handlers[type] = handler; }
+  }
+  global.WebSocket = Socket;
+  t.after(() => { global.WebSocket = previous; });
+  const dir = 'services/report-service/src/main/resources/static/api/v1/reports/ui/';
+  const html = fs.readFileSync(dir + 'index.html', 'utf8').replace('</head>',
+    '<meta name="portal-base" content="/municity/signalements"><meta name="portal-csrf" content="secret"><meta name="portal-staff" content="true"></head>');
+  let reads = 0;
+  const ui = page(t, dir + 'reports.js', html, async () => { reads++; return Response.json([]); });
+  await settle();
+  assert.match(Socket.last.url, /\/ws\/signalements\?csrf=secret$/);
+  Socket.last.handlers.message({data: '{"type":"urgent"}'});
+  await settle();
+  assert.equal(reads, 2);
+  assert.match(ui.el('message').textContent, /urgent/);
+});
+
 test('payments validate fields, retain the retry key after an outage and link the issued receipt', async t => {
   const posts = [];
   const receipt = {paymentId:'ref/24', receiptNumber:'Q-1', referenceId:'AV-1', amount:12, method:'CASH', status:'PAID'};

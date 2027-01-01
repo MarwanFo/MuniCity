@@ -73,3 +73,23 @@ document.querySelector('#report-form').addEventListener('submit', async event =>
 });
 void refresh();
 if (staff) window.setInterval(() => { void refresh(); }, 10000);
+if (staff && typeof WebSocket !== 'undefined') {
+  const pageWindow = window;
+  const Socket = WebSocket;
+  const scheme = pageWindow.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const url = `${scheme}//${pageWindow.location.host}${base.replace(/\/signalements$/, '/ws/signalements')}?csrf=${encodeURIComponent(csrf)}`;
+  function connect() {
+    if (pageWindow.document.defaultView !== pageWindow) return;
+    const socket = new Socket(url);
+    socket.addEventListener('message', event => {
+      try {
+        if (JSON.parse(event.data).type === 'urgent') {
+          show('Nouveau signalement urgent.');
+          void refresh();
+        }
+      } catch { /* Ignore unknown frames. */ }
+    });
+    socket.addEventListener('close', () => pageWindow.setTimeout(connect, 3000));
+  }
+  connect();
+}

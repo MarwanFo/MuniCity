@@ -62,6 +62,7 @@ public class SignalementsServlet extends HttpServlet {
                 res.setStatus(reply.statusCode());
                 res.setContentType(reply.headers().firstValue("Content-Type").orElse("application/octet-stream"));
                 if (path.equals("/ui/index.html") && reply.statusCode() == 200) {
+                    if (staff) req.getSession().setAttribute("signalements.staff", req.getUserPrincipal().getName());
                     String html = new String(body.readAllBytes(), StandardCharsets.UTF_8);
                     String base = req.getContextPath() + "/signalements";
                     String meta = "<meta name=\"portal-base\" content=\"" + base + "\">"

@@ -70,6 +70,9 @@
           <queue name="municity.reports"/>
         </anycast>
       </address>
+      <address name="municity.report-alerts">
+        <multicast/>
+      </address>
     </addresses>
 
   </core>

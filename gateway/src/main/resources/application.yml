@@ -46,6 +46,13 @@ spring:
             proto-enabled: true
             prefix-enabled: true
           routes:
+            - id: municity-report-alerts-ws
+              uri: ${CORE_WS_URI:lb:ws://municity-core}
+              predicates:
+                - Path=/municity/ws/signalements
+              filters:
+                - PreserveHostHeader
+
             # Cœur Jakarta EE (A08 : préserve /municity et X-Forwarded-* pour OIDC)
             - id: municity-core
               uri: ${CORE_ROUTE_URI:lb://municity-core}

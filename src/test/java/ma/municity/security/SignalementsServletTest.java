@@ -113,6 +113,7 @@ class SignalementsServletTest {
         assertTrue(writer.toString().contains("csrf-token"));
         assertTrue(writer.toString().contains("portal-staff\" content=\"true"));
         assertTrue(writer.toString().contains("/municity/signalements"));
+        verify(session).setAttribute("signalements.staff", "user");
 
         clearInvocations(response);
         when(servlet.identity.getAccessToken().isExpired()).thenReturn(true);
